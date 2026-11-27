@@ -2183,7 +2183,7 @@ Dato relevado el 2026-10-17: el bootrom del RP2350 maneja **tablas de particione
 3. **Pie de referencia:** el lado afectado; en los sanos, el izquierdo. Se copia en `sessions.reference_foot` al abrir la sesión, para que una sesión ya grabada no cambie si después se corrige el dato del paciente. Es el mismo pie de referencia que usa SPEC-10 para las features de tronco.
 4. **Queda abierto (CP-36):** qué valor queda en las features cuando una zancada no tiene par, es ambigua o viene después de una pausa. *(Resuelto el mismo día en ADR-064.)*
 
-**Consecuencias.** Cambian `src/db/schema.sql` (`patients.cohort`, `sessions.reference_foot`, `create_patient()`), el ER, la Vista 4 (§1.1, §4, §4.1), SPEC-05 y SPEC-10. Separar sanos de afectados también ordena el dataset: los voluntarios sanos con anomalías inducidas y los pacientes quedan distinguidos en la base.
+**Consecuencias.** Cambian `src/db/schema.sql` (`patients.cohort`, `sessions.reference_foot`, `create_patient()`), el ER, la Vista 4 (§1.1, §4, §4.1), SPEC-05 y SPEC-10. *(Precisado el 2026-11-27 con Juan: la cintura recibe el pie de referencia en `arm()` — SPEC-11.)* Separar sanos de afectados también ordena el dataset: los voluntarios sanos con anomalías inducidas y los pacientes quedan distinguidos en la base.
 
 **Referencia.** ADR-046, ADR-059; SPEC-05, SPEC-10; CP-36.
 
