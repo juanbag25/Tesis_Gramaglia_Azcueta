@@ -16,7 +16,7 @@
 | 001 | Topología plantillas↔cintura | WiFi, cintura como AP | aceptada |
 | 002 | Uplink cintura↔host | BLE desde la mínima | aceptada |
 | 003 | Transporte | UDP stream + TCP control (GATT notif/writes en BLE) | aceptada |
-| 004 | Sincronización temporal | Backbone de reloj (timestamp+seq+beacon+drift) + emparejado por evento | aceptada |
+| 004 | Sincronización temporal | Backbone de reloj (timestamp+seq+beacon+drift): único mecanismo de sincronización; el emparejado de zancadas por IC usa ese reloj y no sincroniza | aceptada |
 | 005 | Cálculo de features | Distribuido: por-pie en plantillas, fusión bilateral en cintura; captura por fases | aceptada (rev. 2026-07-19) |
 | 006 | Hosting / base de datos | Supabase | aceptada |
 | 007 | Modelo de datos | Postgres + TimescaleDB + object storage — **capa de series revisada por ADR-044** (particionado nativo + `pg_partman`) | revisada (ADR-044) |
@@ -152,7 +152,7 @@
 ---
 
 ## ADR-004 — Sincronización temporal
-**Estado:** aceptada — **Decisión: backbone de reloj (timestamp+seq+beacon+drift) + emparejado por evento (refinamiento)**
+**Estado:** aceptada — **Decisión: backbone de reloj (timestamp+seq+beacon+drift), único mecanismo de sincronización; el emparejado de zancadas por evento (IC) usa ese reloj y no es un mecanismo de sincronización** *(rótulo corregido el 2026-11-27: decía "+ emparejado por evento (refinamiento)", lo que contradecía el cuerpo de este ADR)*
 
 **Contexto.** La simetría inter-miembro exige relacionar ambos pies sobre una **misma línea de tiempo a nivel de muestra**. Muchas features se calculan sobre **ventanas deslizantes de la señal bilateral** o requieren **simultaneidad** (double support = ambos pies en contacto a la vez; COP-ML velocity y zero-crossings; LDLJ; entropías; PSD; variabilidad sobre 10+ zancadas). Problemas de reloj: **offset** (relojes que arrancan distinto) y **skew/drift** (cristales a ritmos algo distintos, ~±0,2 ms/min).
 
@@ -176,7 +176,7 @@
 
 **Sobre patología (duda planteada):** un IC anómalo (reducido, ausente, demorado, asimétrico) **es parte de la señal de anomalía** y se mide como feature. Usar el IC como marca temporal (sólo su índice) no entra en conflicto con medir su morfología como feature de detección — son usos distintos, sin circularidad.
 
-**Decisión.** **Backbone fuerte (Beacon + drift) + emparejado por evento como refinamiento.**
+**Decisión.** **Backbone fuerte (Beacon + drift) como único mecanismo de sincronización + emparejado de zancadas por evento sobre ese reloj.** *(Hasta el 2026-11-27 decía "emparejado por evento como refinamiento": el emparejado no refina la sincronización; el IC no sincroniza nada.)*
 
 **Justificación.** Es la opción "grado producto", alineada con Moticon y con los papers de sync app-layer BLE, y portable entre WiFi (mínima) y BLE (máxima). Cubre tanto las features de ventana/simultaneidad (por el reloj) como la simetría por zancada (por eventos).
 
@@ -241,7 +241,7 @@ O sea: "el micro calcula sus features por-pie" aplica a **operativa y edge**, no
 
 **Camino de feedback.** El detector corre en la cintura pero el motor está en las plantillas → el enlace plantillas↔cintura es **bidireccional** (datos arriba, comando de feedback abajo). La *política* de feedback es lógica de aplicación, fuera del alcance de infraestructura.
 
-**Consecuencias.** Punto abierto: "cintura como hub" vs "features en cada plantilla" — a ratificar contra la carga real de firmware.
+**Consecuencias.** Punto abierto: "cintura como hub" vs "features en cada plantilla" — a ratificar contra la carga real de firmware. *(Cerrado: CP-02 se resolvió el 2026-07-16 por el cómputo distribuido, que aplica la revisión de este ADR.)*
 
 ---
 
@@ -263,7 +263,7 @@ O sea: "el micro calcula sus features por-pie" aplica a **operativa y edge**, no
 ---
 
 ## ADR-007 — Modelo de datos
-**Estado:** aceptada — **Decisión: PostgreSQL + TimescaleDB + object storage**
+**Estado:** revisada por ADR-044 (la capa de series pasa a particionado nativo + `pg_partman`; TimescaleDB queda descartado) — **Decisión original: PostgreSQL + TimescaleDB + object storage**
 
 > **Revisada por ADR-044 (2026-10-17).** La capa de series deja TimescaleDB —deprecado en Supabase sobre Postgres 17, y en su edición Apache sin compresión ni continuous aggregates— y pasa a particionado nativo + `pg_partman`. Las tres capas (relacional, series, object storage) se mantienen.
 
@@ -476,7 +476,7 @@ Campos del registry: `inference_target ∈ {hub, host, worker}`, `retrain_target
 ---
 
 ## ADR-017 — Módulo de procesamiento de IMU (orientación, gravedad, calibración)
-**Estado:** aceptada — **Decisión: módulo IMU compartido reutilizable; orientación por Madgwick vía la librería open-source Fusion (C) + `imufusion` (Python); calibración estática + re-zero de giro en *stance* + alineación anatómica.**
+**Estado:** aceptada — **Decisión: módulo IMU compartido reutilizable; orientación por Madgwick vía la librería open-source Fusion (C) + `imufusion` (Python); calibración estática + re-zero de giro en *stance* + alineación anatómica.** *(Precisado por ADR-042: el crudo viaja ya procesado por el AHRS del micro y el worker no re-procesa el IMU, así que el espejo `imufusion` en Python dejó de hacer falta.)*
 
 **Contexto.** Varias features usan el IMU (foot pitch en IC/TO, ROM, LDLJ, vel. angular) y el ZUPT (ADR-016), y **todas** necesitan **orientación** y **aceleración lineal sin gravedad**. Conviene un **módulo reutilizable** que las provea, en vez de que cada feature re-implemente. Además el MPU-6050 requiere **calibración** (bias/offset, sensibles a temperatura) y **alineación anatómica** (el sensor está en orientación arbitraria dentro de la plantilla).
 
@@ -866,9 +866,9 @@ El **verdadero** inquilino de latencia impredecible es el **WiFi** (driver CYW43
   - **VAE — clase E/H:** variante de la rama autoencoder; baja prioridad. (CNN+Transformer de EdgeSense descartado por footprint en el Pico.)
 - **Sustitución OC-SVM → Mahalanobis (documentada):** el detector one-class de **tiempo real es Mahalanobis** (no OC-SVM) por costo/latencia edge (<100 µs, auto-adaptación dato a dato). El OC-SVM queda como benchmark offline. El feedback sigue consumiendo `feedback_source` (ADR-027), agnóstico al detector ganador.
 - **Fuera del stack de detección:** Random Survival Forest, COX y SHAP (pronóstico de recuperación con variables clínicas) son otra tarea → módulo aparte a futuro; **LASSO** es método de selección de features → backlog #12; **SST-AD/SVR/RF** del anteproyecto §6 → se dirimen en CP-11 (SST-AD no está definido en ninguna fuente del corpus).
-- **Estrategia progresiva de evaluación** (Vista 3 §7.1): evaluar de a poco, escalando sólo si el anterior no alcanza — Mahalanobis (baseline) → Isolation Forest → AE denso int8 → LSTM AE, con OC-SVM/GMM/VAE como benchmark offline. Coherente con el pipeline del marco §6.3 y con la economía de cómputo; alimenta el roadmap de implementación.
+- **Estrategia progresiva de evaluación** (Vista 3 §7.1): evaluar de a poco, escalando sólo si el anterior no alcanza — Mahalanobis (baseline) → Isolation Forest → AE denso int8 → LSTM AE, con OC-SVM/GMM/VAE como benchmark offline. Coherente con el pipeline del marco §6.3 y con la economía de cómputo.
 
-**Justificación.** Las features nuevas son las que el propio marco enumera y reducen la brecha con la evidencia sin costo estructural (encajan en la modularidad, ADR-021). Las diferidas/descartadas lo son por límites reales del hardware. Sumar OC-SVM/GMM/VAE como candidatos declarativos no cuesta (registry model-agnostic) y preserva el detector RT barato dejando un benchmark fuerte para la fase de datos. La estrategia progresiva evita sobre-ingeniería y ordena el roadmap.
+**Justificación.** Las features nuevas son las que el propio marco enumera y reducen la brecha con la evidencia sin costo estructural (encajan en la modularidad, ADR-021). Las diferidas/descartadas lo son por límites reales del hardware. Sumar OC-SVM/GMM/VAE como candidatos declarativos no cuesta (registry model-agnostic) y preserva el detector RT barato dejando un benchmark fuerte para la fase de datos. La estrategia progresiva evita sobre-ingeniería y ordena la evaluación.
 
 **Consecuencias.** El catálogo pasa de **41 a 45 features nominales** (bloques A–I). Vista 3 (vista consolidada + satélite) actualizadas. El **maestro §8.4** y **`resumen_investigacion.md`** quedan con el conteo/taxonomía viejos (pendiente de sync — el maestro se mantiene intacto por decisión de Juan). Las **advertencias de validez** del informe (validez de plantillas a baja velocidad; validación running→stroke de los eventos IC/TO; stride time no asimétrico en ACV → no usarlo como feature de simetría; feedback correctivo vs monitoreo) se anexan al **plan de captura/validación** (fase de dataset). No cambia ninguna decisión previa; extiende catálogo y registry.
 
@@ -1553,11 +1553,11 @@ Este canal es además el que alimenta el panel de monitoreo y el que provee la e
 3. **`src/db/schema.sql` es un snapshot generado, de sólo lectura.** Lo produce un script del repo (`src/db/scripts/`) que corre `supabase db dump --local --schema public` sobre la base armada por las migraciones y **excluye las particiones hijas**, cuyos nombres dependen de la fecha: si no, el snapshot cambiaría cada mes sin que nadie toque el esquema. Lleva un encabezado "GENERADO — no editar". Sigue siendo **el** lugar donde se lee el esquema; lo que cambia es que ya no es donde se escribe.
 4. **CI (GitHub Actions), en cada push:** `supabase start` → `db reset` (todas las migraciones desde cero + seed) → `test db` (la suite mínima de ADR-047) → regenera el snapshot y **falla si difiere** del commiteado → si es `master` y todo pasó, `db push` al proyecto remoto. La base efímera de CI es el ensayo de cada migración antes de tocar datos reales.
 5. **Regla para dos computadoras** (va a `CLAUDE.md` §4): las migraciones se aplican en el orden de sus nombres, así que una migración nueva tiene que quedar **después de todas las ya aplicadas en la base remota**. Si después del `pull --rebase` la local tiene un timestamp anterior a una ya aplicada, se renombra con un timestamp nuevo antes de pushear.
-6. **Transición.** Esta decisión se toma antes de que la base exista. `schema.sql` recibe ahora **su última edición a mano** (el diseño de ADR-044, 046 y 047). El día que se cree la base —primer paso de la fase de base del roadmap—, ese contenido pasa a ser la migración base (`…_baseline.sql`) y desde ahí rige el punto 3.
+6. **Transición.** Esta decisión se toma antes de que la base exista. `schema.sql` recibe ahora **su última edición a mano** (el diseño de ADR-044, 046 y 047). El día que se cree la base, ese contenido pasa a ser la migración base (`…_baseline.sql`) y desde ahí rige el punto 3.
 
 **Justificación.** Las migraciones son a la base lo que los commits son al código: el historial de cambios, no sólo el estado final. Es la práctica estándar, y la herramienta nativa de la plataforma la trae integrada de punta a punta. La alternativa declarativa sería más cómoda, pero hoy deja afuera exactamente las tablas particionadas. Y se conserva el espíritu de ADR-037 —una fuente, varios consumidores—: la fuente pasa a ser la cadena de migraciones, y el snapshot, el ER y la Vista 4 son consumidores.
 
-**Consecuencias.** **Cierra CP-23.** **ADR-037 queda revisada.** Cambian: `CLAUDE.md` (fuentes únicas, dónde trabaja cada agente, estructura del repo y §4 de conflictos), `README.md`, `src/db/README.md`, la Vista 4 (§1.1 y la nueva §1.7), el maestro (§10, §11) y `stack_tecnologico.md`. **Requisito operativo:** Docker y la CLI de Supabase en las dos computadoras (verificado el 2026-10-17 en la de Juan: Docker sí, la CLI todavía no). **Queda por hacer** en la fase de base del roadmap: `supabase init`, la migración base, la suite pgTAP, el script del snapshot y el workflow de CI.
+**Consecuencias.** **Cierra CP-23.** **ADR-037 queda revisada.** Cambian: `CLAUDE.md` (fuentes únicas, dónde trabaja cada agente, estructura del repo y §4 de conflictos), `README.md`, `src/db/README.md`, la Vista 4 (§1.1 y la nueva §1.7), el maestro (§10, §11) y `stack_tecnologico.md`. **Requisito operativo:** Docker y la CLI de Supabase en las dos computadoras (verificado el 2026-10-17 en la de Juan: Docker sí, la CLI todavía no). **Queda por hacer** al crear la base: `supabase init`, la migración base, la suite pgTAP, el script del snapshot y el workflow de CI.
 
 **Apéndice conceptual (en llano).** Una *migración* es un archivo SQL con **un** cambio, numerado por fecha y hora. La base guarda la lista de las migraciones que ya aplicó; cuando llega una nueva, aplica sólo esa. Por eso **nunca se edita una migración ya aplicada**: la base no se entera del cambio —ya la tiene anotada como hecha— y las copias quedan distintas sin que nada avise. Si algo quedó mal, se escribe otra migración que lo corrija, igual que con un commit. El *snapshot* es la foto que se saca **después** de aplicar todas las migraciones: sirve para leer de un vistazo cómo es la base hoy, pero no se toca, porque se regenera solo. Y la base efímera de CI nace vacía, recibe todas las migraciones en orden, corre los tests y se tira: si una migración rompe algo, rompe ahí y no sobre los datos de los pacientes.
 
@@ -1945,8 +1945,8 @@ Dato relevado el 2026-10-17: el bootrom del RP2350 maneja **tablas de particione
 2. **Columnas = los campos del paquete de 39 B tal como llegaron**, sin convertir: `device_id`, `seq`, `t_device`, `ax ay az`, `gx gy gz`, `pitch roll yaw` y `fsr1` a `fsr4`, como enteros. El archivo queda bit a bit igual a lo que produjo el micro, que es lo que necesitan los tests de paridad (ADR-018).
 3. **Metadatos del archivo** (los que Parquet guarda en su pie): versión del formato, `session_id`, equipo, versión de firmware, **escalas** para pasar cada columna a unidades físicas, número de tramo y rango de `seq`. Las escalas se fijan en el contrato de la muestra (`shared/`) al implementar el firmware. *(Los parámetros de calibración no se guardan: la calibración es irreversible por diseño — Vista 4 §1.)* *(Precisado el 2026-11-08: las columnas de FSR no llevan escala física porque viajan en cuentas del ADC —ADR-058—, y `raw_blobs.kind` distingue las muestras del registro de la sincronización —ADR-061—.)*
 4. **Compresión zstd**, con un *row group* por archivo.
-5. **Ruta:** `raw/{patient_id}/{session_id}/{equipo}/{tramo}.parquet`. Con el paciente primero, las políticas del storage pueden usar la misma regla que la base (`private.accessible_patient_ids()`, ADR-047).
-6. **Registro.** Cada archivo es una fila de `raw_blobs` con su número de tramo (`chunk_index`), la cantidad de muestras, el rango temporal y la huella SHA-256. La terna `(session_id, device_id, chunk_index)` es única: volver a subir un tramo no duplica (ingesta idempotente, como en ADR-046).
+5. **Ruta:** `raw/{patient_id}/{session_id}/{equipo}/{kind}/{tramo}.parquet`. Con el paciente primero, las políticas del storage pueden usar la misma regla que la base (`private.accessible_patient_ids()`, ADR-047). *(Precisado el 2026-11-27: `kind` —`samples` o `sync`— entra en la ruta porque ADR-061 guarda junto al crudo el registro de la sincronización; sin él, el tramo N de los dos tipos tendría el mismo nombre.)*
+6. **Registro.** Cada archivo es una fila de `raw_blobs` con su número de tramo (`chunk_index`), la cantidad de muestras, el rango temporal y la huella SHA-256. La combinación `(session_id, device_id, kind, chunk_index)` es única: volver a subir un tramo no duplica (ingesta idempotente, como en ADR-046).
 7. **Huecos:** no se rellenan. Las muestras perdidas se ven como saltos en `seq`.
 8. **Lectura:** una función del worker junta los tramos de un equipo, aplica las escalas y convierte `t_device` a UTC con la recta de ADR-056.
 
