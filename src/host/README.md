@@ -13,5 +13,8 @@ Cliente que se conecta a la cintura por **BLE** y actúa de puente hacia la pers
 - Mensajes con el código de Python generado desde `mensajes.proto` (ADR-050).
 - Traducción de la hora: intercambio con la cintura cada ~10 s y recta `t_device` → UTC por sesión, guardada en `sessions` (ADR-056).
 - Puente OTA (pesos + firmware A/B) hacia el micro, con el protocolo de ADR-052.
+- UI de control (FastAPI, ADR-033) que orquesta las 9 fases de la sesión (ADR-043 rev, Vista 4 §4.1): alta de pacientes con `create_patient()` (sano/afectado y lado afectado — ADR-059, ADR-063), provisioning, dos poses de calibración (ADR-062) y check-in.
+- Guardar el canal de estado en `device_status` (ADR-059) y el registro de la sincronización con el crudo (ADR-061); cerrar las sesiones sucias (`unclean`, ADR-049).
+- Runtime de inferencia espejo para los modelos de clase H (ADR-011 rev).
 
 > **Pendiente:** definir stack de la app móvil para la máxima; esqueleto del cliente `bleak` para la mínima.

@@ -128,7 +128,7 @@ create table patient_access (
 -- Crudo (referenciado a object storage)
 -- ============================================================
 -- Un archivo Parquet por sesion, equipo y tramo de unos minutos (ADR-055), en
--- raw/{patient_id}/{session_id}/{equipo}/{tramo}.parquet. Volver a subir un tramo no duplica:
+-- raw/{patient_id}/{session_id}/{equipo}/{kind}/{tramo}.parquet. Volver a subir un tramo no duplica:
 -- (session_id, device_id, kind, chunk_index) es unica. kind distingue las muestras del registro
 -- de la sincronizacion (beacons recibidos y correcciones aplicadas por cada plantilla — ADR-061).
 create table raw_blobs (
@@ -448,7 +448,8 @@ create table anomaly_raw_snippets (
 
 -- Canal de estado guardado (ADR-059): cada 1-2 s, por equipo, lo que publica la cintura (ADR-043
 -- rev). Es la evidencia de la calidad de cada captura: explica despues una sesion rara (un IMU que
--- se calento, un tramo con perdidas, un reset) y da datos para CP-25 y CP-28. Particionada como
+-- se calento, un tramo con perdidas, un reset) y da datos para CP-25 y CP-28 durante la sesion. Se guarda
+-- desde que existe la fila de sessions (fase 7): lo de las fases 1-6 (warm-up, gate) se ve en el panel. Particionada como
 -- las series (ADR-044); el host escribe con upsert sobre la clave.
 create table device_status (
   session_id          uuid        not null,
@@ -560,7 +561,8 @@ grant select, insert, update on
   to authenticated;
 -- patients: el alta va por public.create_patient() (ADR-059), no por INSERT directo.
 grant select, update on patients to authenticated;
-grant select, insert on raw_blobs, anomaly_raw_snippets, retrain_jobs, session_models to authenticated;
+grant select, insert, update on raw_blobs, anomaly_raw_snippets, retrain_jobs to authenticated;
+grant select, insert on session_models to authenticated;
 grant select on firmware_images, patient_access to authenticated;
 
 grant select, insert, update, delete on
@@ -663,7 +665,7 @@ create policy p_patient_access on patient_access
   for select to authenticated using (user_id = (select auth.uid()));
 
 -- Al reasignar la cintura a otro paciente se borran bonds + datos del equipo (ADR-028 / ADR-032);
--- el mecanismo en la minima es el check-out del pipeline de sesion (ADR-043 rev).
+-- el mecanismo en la minima es el provisioning (fase 3 del pipeline de sesion, ADR-043 rev): si cambio el paciente, wipe_raw_buffers (SPEC-11).
 
 -- ============================================================
 -- Mantenimiento diario (ADR-044): particiones nuevas y, despues, cerrarlas (ADR-047).

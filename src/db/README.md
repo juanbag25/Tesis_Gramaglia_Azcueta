@@ -4,7 +4,7 @@ Esquema, migraciones y tests de la base. Plataforma: **Supabase** (Postgres 17 +
 
 ## Contenido
 
-- `schema.sql` — el esquema para **leer**. Hoy es el **diseño** (ADR-044, 046 y 047, con los ajustes de ADR-049, 053, 055 y 056), escrito a mano por última vez. Cuando exista la base pasa a ser un **snapshot generado** desde las migraciones, sin las particiones hijas: **no se edita a mano** (ADR-045).
+- `schema.sql` — el esquema para **leer**. Hoy es el **diseño** (ADR-044, 046 y 047, con los ajustes de ADR-049, 053, 055, 056, 059, 061, 062 y 063), escrito a mano por última vez. Cuando exista la base pasa a ser un **snapshot generado** desde las migraciones, sin las particiones hijas: **no se edita a mano** (ADR-045).
 - `supabase/` *(todavía no existe)* — proyecto de la CLI de Supabase: `config.toml`, `migrations/`, `tests/` (pgTAP) y `seed.sql` (sólo datos sintéticos).
 - `scripts/` *(todavía no existe)* — el script que regenera `schema.sql` desde la base local.
 
