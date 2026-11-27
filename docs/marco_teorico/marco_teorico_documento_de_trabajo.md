@@ -1,6 +1,6 @@
 # Documento de trabajo para el marco teórico
 
-> **Nota de actualización (2026-07-21).** Este es un documento de trabajo **previo a varias decisiones de arquitectura**. El sistema evolucionó respecto de lo que se describe abajo: se incorporó una **unidad de cintura** (hub de fusión bilateral — ya no es solo-plantilla), el IMU es **MPU-6050** (el anteproyecto/marco asumían BMI270), y el catálogo de features y la lista de algoritmos se extendieron. Para el **estado actual** y la **justificación** de esas diferencias, ver **ADR-030** en `docs/decisiones/bitacora_decisiones.md` y el informe `docs/investigacion/alineacion_features_algoritmos.md`. El texto de abajo se conserva como registro de la investigación teórica original.
+> **Nota de actualización (2026-07-21).** Este es un documento de trabajo **previo a varias decisiones de arquitectura**. El sistema evolucionó respecto de lo que se describe abajo: se incorporó una **unidad de cintura** (hub de fusión bilateral — ya no es solo-plantilla), el IMU es **MPU-6050** (el anteproyecto/marco asumían BMI270), y el catálogo de features y la lista de algoritmos se extendieron (hoy son **47 features en bloques A–I**, y lo que se calcula es el **set activo** — ADR-040). Después de esa fecha se decidieron otros puntos que el texto de abajo todavía presenta como propuestas —sincronización, FSR, calibración, feedback, dónde corre la inferencia y validación—: cada uno lleva una nota *(Decidido después: …)* con su ADR (agregadas el 2026-11-27). Para el **estado actual** y la **justificación** de esas diferencias, ver **ADR-030** en `docs/decisiones/bitacora_decisiones.md` y el informe `docs/investigacion/alineacion_features_algoritmos.md`. El texto de abajo se conserva como registro de la investigación teórica original.
 
 **Proyecto:** Sistema de plantilla inteligente bilateral con sensores FSR e IMU para detección personalizada de anomalías de marcha en pacientes post-stroke, con feedback vibrotáctil en tiempo real e inferencia íntegramente edge.
 
@@ -161,7 +161,7 @@ Riglet et al. (2023) muestran que los cinco primeros (speed, cadence, stride len
 Los FSR son sensores de presión resistivos polímericos cuyo principio físico es la variación de resistencia eléctrica en respuesta a la compresión. Una capa de polímero conductivo (típicamente carbón sobre matriz polimérica) se interpone entre dos electrodos. Cuando no hay presión, la resistencia es muy alta (megaohms); al aplicar presión, las partículas conductoras se aproximan, formando caminos conductivos y la resistencia cae a unidades o decenas de kΩ. La lectura se realiza típicamente con un divisor de tensión: el FSR se conecta en serie con una resistencia fija conocida, y el punto medio se lee por un convertidor analógico-digital (ADC) del microcontrolador.
 
 Características relevantes:
-- **No linealidad de la curva fuerza-resistencia**: la respuesta sigue una ley aproximadamente logarítmica, no lineal. Esto debe ser corregido por software mediante una curva de calibración específica por sensor.
+- **No linealidad de la curva fuerza-resistencia**: la respuesta sigue una ley aproximadamente logarítmica, no lineal. Esto debe ser corregido por software mediante una curva de calibración específica por sensor. *(Decidido después: por ahora los FSR se trabajan en cuentas del ADC, sin curva de fuerza — ADR-058.)*
 - **Histéresis**: la respuesta al ciclo de carga y descarga difiere ligeramente, lo que introduce error en mediciones dinámicas.
 - **Drift temporal**: bajo carga sostenida, la resistencia tiende a derivar lentamente.
 - **Vida útil finita** en ciclos de carga.
@@ -179,11 +179,11 @@ La literatura presenta un rango muy amplio de configuraciones, desde 2 sensores 
 
 - **Configuraciones de alta densidad (22-32 sensores):** Science Advances 2025 (DOI 10.1126/sciadv.adu1598) reporta 22 sensores con celdas solares como fuente de energía autónoma. Estos arrays permiten reconstrucción 2D completa de la trayectoria del Center of Pressure.
 
-Para el presente proyecto, **la elección de 3-4 FSR bilaterales se justifica triplemente**:
+Para el presente proyecto, **la elección de 3-4 FSR bilaterales se justifica triplemente**: *(Decidido después: hoy son 2 FSR por plantilla, punta y talón; el máximo de diseño es 4, con multiplexor analógico en la próxima revisión del PCB — ADR-023, ADR-041.)*
 
 1. **Cobertura biomecánica focalizada en lo crítico.** Kang (2025) demostró que en hemiplejía las anomalías plantares clave están en las regiones anteromediales (déficit de push-off) y en la distribución medial-lateral (foot inversion). Tres a cuatro sensores ubicados estratégicamente en (a) hallux/primer metatarsiano, (b) quinto metatarsiano, (c) talón, y opcionalmente (d) mediopié, cubren los marcadores patológicos esenciales.
 
-2. **Restricciones de procesamiento on-edge.** Trabajar con vectores de baja dimensionalidad simplifica el preprocesamiento, reduce los ADC necesarios y libera ancho de banda en el microcontrolador. El RP2350 tiene cuatro ADCs disponibles.
+2. **Restricciones de procesamiento on-edge.** Trabajar con vectores de baja dimensionalidad simplifica el preprocesamiento, reduce los ADC necesarios y libera ancho de banda en el microcontrolador. El RP2350 tiene cuatro ADCs disponibles. *(En la Pico 2 W quedan 3 libres, porque GP29 mide VSYS — ADR-041.)*
 
 3. **Precedente clínico exitoso.** Ma, Zheng & Lee (2018) lograron mejoras significativas en biomecánica de marcha hemipléjica con sistemas de muy baja densidad sensorial (esencialmente medial vs lateral forefoot), demostrando que la ecuación "más sensores = mejor desempeño clínico" no es universal y depende del problema target.
 
@@ -277,7 +277,7 @@ En un sistema bilateral, cada plantilla detecta sus propios eventos independient
 - **Sincronización por radio** (BLE timestamps): suele tener jitter de decenas de milisegundos, suficiente para análisis offline pero problemático en aplicaciones de tiempo real con feedback inmediato.
 - **Sincronización por evento conocido** (ej. un golpe sincronizado al inicio de la sesión, o handshake explícito): pragmática y suficiente para análisis de marcha donde la resolución temporal requerida está en el orden de 10-20 ms.
 
-Para el presente proyecto la sincronización por evento explícito al inicio de cada sesión, con corrección de drift de relojes cada ~30 segundos vía intercambio BLE, es la opción más razonable.
+Para el presente proyecto la sincronización por evento explícito al inicio de cada sesión, con corrección de drift de relojes cada ~30 segundos vía intercambio BLE, es la opción más razonable. *(Decidido después: el único mecanismo es un backbone de reloj en la capa de aplicación —timestamp y secuencia por muestra, beacon periódico de la cintura y corrección de drift—; el emparejado de zancadas por IC usa ese reloj y no sincroniza nada. Las plantillas hablan con la cintura por WiFi; el BLE es sólo cintura↔host — ADR-001, ADR-002, ADR-004.)*
 
 ---
 
@@ -361,7 +361,7 @@ Durante el SBS, los promedios de accuracy fueron: 94.1% ± 1.6% (KNN), **96.7% �
 
 **Discusión de los autores:** los resultados indican que la variabilidad de marcha (especialmente CoV de stance), la suavidad del tronco y la estabilidad del upper body caracterizan robustamente la disfunción post-stroke. Particularmente, el "head-movement smoothness emerged as a novel, discriminative feature". Esto último motiva trabajos futuros con sensorización aumentada, pero está fuera del alcance del presente proyecto.
 
-**Limitación crítica para el presente proyecto:** **5 de las 9 features top de Brasiliano provienen de sensores en cabeza, esternón o lower back**, partes del cuerpo que el sistema propuesto no instrumenta. Las features de pie aprendidas en este paper son las de los sensores tibiales: stride speed, swing duration, CoV de stance, IHR (este último derivado del lower back, no del pie). Por lo tanto, **el sistema propuesto puede replicar de manera directa entre 3 y 5 de las 9 features clave**: stride speed, swing duration, CoV stance, más adaptaciones locales del LDLJ y del IHR/Symmetry Angle desde el pie. Esto exige adaptación metodológica explícita en el marco teórico y será tratado en la sección 5.7.
+**Limitación crítica para el presente proyecto:** **5 de las 9 features top de Brasiliano provienen de sensores en cabeza, esternón o lower back**, partes del cuerpo que el sistema propuesto no instrumenta. Las features de pie aprendidas en este paper son las de los sensores tibiales: stride speed, swing duration, CoV de stance, IHR (este último derivado del lower back, no del pie). Por lo tanto, **el sistema propuesto puede replicar de manera directa entre 3 y 5 de las 9 features clave**: stride speed, swing duration, CoV stance, más adaptaciones locales del LDLJ y del IHR/Symmetry Angle desde el pie. Esto exige adaptación metodológica explícita en el marco teórico y será tratado en la sección 5.7. *(Resuelta después: la unidad de cintura, con su IMU en L4-L5, recupera las features de tronco en el bloque I —#45-47—, hoy apagado en el set activo — ADR-030, ADR-040.)*
 
 ## 5.3 Evidencia empírica primaria: Herbers et al. (2024)
 
@@ -490,7 +490,7 @@ Fuentes: Brasiliano et al. (2026) — CoV de stance entre las 3 features que lle
 
 Calculados por cada FSR sobre cada zancada.
 
-13. **Peak force** por FSR: fuerza máxima durante la zancada, normalizada por peso corporal.
+13. **Peak force** por FSR: fuerza máxima durante la zancada, normalizada por peso corporal. *(Decidido después: por ahora se define en cuentas del ADC, sin curva de fuerza, y sirve para comparar al paciente consigo mismo — ADR-058.)*
 14. **Mean pressure** por FSR: presión media durante el contacto.
 15. **Pressure-Time Integral (PTI)** por FSR: integral de la fuerza sobre el tiempo de contacto. Indicador del trabajo aplicado.
 16. **Contact time** por región: tiempo que el sensor estuvo sobre umbral de contacto.
@@ -511,7 +511,7 @@ Calculadas comparando lados izquierdo y derecho de una misma zancada, o usando e
 
 Fuentes: Ma et al. (2017) — ratio medial/lateral como driver del biofeedback; Kang (2025) — distribución entre regiones; Brasiliano et al. (2026) — Symmetry Angle; Sanghan et al. (2014).
 
-### Bloque E — Features derivadas del Center of Pressure (recomendados; adaptables a 3-4 FSRs)
+### Bloque E — Features derivadas del Center of Pressure (recomendados; adaptables a 3-4 FSRs; hoy apagado: con 2 FSR — ADR-023)
 
 Aproximación 1D del COP medio-lateral por suma ponderada de FSRs según sus coordenadas conocidas: COP_ML(t) = Σ(F_i(t) · x_i) / Σ(F_i(t)).
 
@@ -561,7 +561,7 @@ Fuentes: Toth et al. (2024-2025) — spectral entropy, sample entropy y frequenc
 
 ## 5.8 Estrategia operativa de implementación progresiva
 
-Dado que el proyecto realiza one-class anomaly detection con calibración per-paciente, no es necesario ni eficiente implementar los 41 features de entrada. La estrategia recomendada es progresiva en cuatro fases:
+Dado que el proyecto realiza one-class anomaly detection con calibración per-paciente, no es necesario ni eficiente implementar los 41 features de entrada. La estrategia recomendada es progresiva en cuatro fases: *(Decidido después: el catálogo vigente tiene 47 features en bloques A–I y es una biblioteca; lo que se calcula es el set activo, versionado con `feature_set_version` — ADR-029, ADR-038, ADR-040.)*
 
 **Fase 1 — Vector mínimo (12 features):** Bloques A y B completos. Cubre los espacio-temporales y la variabilidad. Esto sólo, combinado con distancia de Mahalanobis personalizada, debería dar un baseline competitivo en línea con las 3 features de Brasiliano que alcanzaron 90% accuracy en clustering no supervisado.
 
@@ -641,7 +641,7 @@ Entrenan una red neuronal para reconstruir los datos normales; ante una entrada 
 
 Considerando las restricciones del RP2350 (520 KB SRAM, ARM Cortex-M33 a 150 MHz), la cantidad de features (entre 12 y 41 según fase), y la necesidad de personalización per-paciente con adaptación online, el pipeline propuesto es de cuatro etapas, cada una más compleja que la anterior, a evaluar comparativamente:
 
-**Algoritmo (a) — Baseline: Distancia de Mahalanobis personalizada.** Entrenamiento: estimar μ y Σ⁻¹ desde las features de calibración. Inferencia por zancada: D² = (x − μ)ᵀ Σ⁻¹ (x − μ). Umbral: percentil 99 de la calibración. Memoria: O(n²) donde n es número de features, típicamente kilobytes. Latencia: <100 µs en el RP2350.
+**Algoritmo (a) — Baseline: Distancia de Mahalanobis personalizada.** Entrenamiento: estimar μ y Σ⁻¹ desde las features de calibración. Inferencia por zancada: D² = (x − μ)ᵀ Σ⁻¹ (x − μ). Umbral: percentil 99 de la calibración. *(El método del umbral sigue abierto: CP-37.)* Memoria: O(n²) donde n es número de features, típicamente kilobytes. Latencia: <100 µs en el RP2350.
 
 **Algoritmo (b) — Isolation Forest entrenado offline.** Entrenamiento offline en PC con los features de calibración del paciente. Exportación al firmware como tablas compactas de splits binarios. Inferencia: recorrido de árboles. Memoria: decenas de KB para un bosque de 50-100 árboles con depth limitado. Latencia: cientos de microsegundos.
 
@@ -673,7 +673,7 @@ Toth et al. (2024-2025) cuantifican el efecto en términos aún más dramáticos
 
 La implementación práctica de un modelo personalizado requiere una sesión inicial de **calibración por paciente**. En esta sesión el sistema recolecta marcha "normal" del paciente (en el caso post-stroke, "normal" se entiende como la marcha basal estable del paciente, no como marcha sana ideal) en condiciones controladas: terreno plano, velocidad cómoda autoseleccionada, idealmente con kinesiólogo presente para validar que no hay eventos anómalos durante la calibración.
 
-Toth et al. (2024-2025) requieren baseline non-fatigued del propio sujeto. En el presente proyecto, eso se traduce en una sesión de ~100 zancadas de marcha basal del paciente, posiblemente repartida en varios trials de 10-15 zancadas cada uno (caminata por pasillo, vuelta y caminata de regreso) para minimizar fatiga y mantener la naturalidad del paso.
+Toth et al. (2024-2025) requieren baseline non-fatigued del propio sujeto. En el presente proyecto, eso se traduce en una sesión de ~100 zancadas de marcha basal del paciente, posiblemente repartida en varios trials de 10-15 zancadas cada uno (caminata por pasillo, vuelta y caminata de regreso) para minimizar fatiga y mantener la naturalidad del paso. *(Decidido después: ~200 zancadas por pie, en tandas — ADR-060.)*
 
 Sobre estos datos de calibración se ajustan los parámetros del modelo elegido (μ y Σ del Mahalanobis, splits del Isolation Forest, pesos del autoencoder), generando un "perfil de normalidad" específico del paciente. Cualquier desviación significativa de este perfil en uso posterior se marca como anomalía.
 
@@ -703,7 +703,7 @@ Beckerle y colegas (2021) [Front Neurorobot 15:750519] proporcionan una visión 
 - **Bajo consumo energético** para uso prolongado.
 - **In-memory processing combinado con resistive random access memory (RRAM)** es una tecnología prometedora para personalización y eficiencia energética.
 
-Aunque la visión de Beckerle apunta a hardware emergente más sofisticado que el RP2350 del presente proyecto, los principios subyacentes son directamente aplicables: el modelo de marcha debe vivir y aprender en el dispositivo, no en la nube.
+Aunque la visión de Beckerle apunta a hardware emergente más sofisticado que el RP2350 del presente proyecto, los principios subyacentes son directamente aplicables: el modelo de marcha debe vivir y aprender en el dispositivo, no en la nube. *(Decidido después: la clase L se adapta en la cintura; las clases E/H/W se reentrenan en el worker, fuera del dispositivo — ADR-011 rev.)*
 
 ---
 
@@ -713,7 +713,7 @@ Aunque la visión de Beckerle apunta a hardware emergente más sofisticado que e
 
 Los sistemas wearable tradicionales suelen operar como sensores remotos: recolectan datos, los envían vía BLE o WiFi a un smartphone o gateway, y desde ahí a un servicio en la nube donde residen los modelos de ML. El smartphone recibe alertas de regreso. Este paradigma tiene cuatro limitaciones críticas para una aplicación clínica de monitoreo y feedback:
 
-1. **Latencia.** El round-trip dispositivo-cloud-dispositivo es del orden de cientos de milisegundos en la mejor de las condiciones, suficiente para arruinar cualquier biofeedback en tiempo real. Para que el biofeedback vibrotáctil sea efectivo, la latencia desde la detección de la anomalía hasta la vibración debe estar idealmente por debajo de 50 ms (Ma et al. 2017 lograron feedback "instantáneo" precisamente por procesamiento local).
+1. **Latencia.** El round-trip dispositivo-cloud-dispositivo es del orden de cientos de milisegundos en la mejor de las condiciones, suficiente para arruinar cualquier biofeedback en tiempo real. Para que el biofeedback vibrotáctil sea efectivo, la latencia desde la detección de la anomalía hasta la vibración debe estar idealmente por debajo de 50 ms (Ma et al. 2017 lograron feedback "instantáneo" precisamente por procesamiento local). *(Decidido después: el feedback es de monitoreo y alerta sobre una ventana de zancadas, no una corrección paso a paso, así que no hay objetivo de <50 ms — ADR-027.)*
 
 2. **Conectividad.** Requiere disponibilidad continua de red, lo cual no se garantiza en uso domiciliario, especialmente en poblaciones de adultos mayores con conectividad limitada o variable.
 
@@ -784,7 +784,7 @@ Las modalidades de feedback posibles incluyen visual (display), auditivo (tono o
 
 La lógica más simple y la más extendida en la literatura es la de **umbral simple por feature**. Ma et al. (2017) la implementan: si la fuerza medial del antepié es menor que un umbral, vibrar. Es interpretable, ajustable por paciente y robusta.
 
-Para el presente proyecto, la integración natural es: cuando el anomaly detector marca una zancada como anómala (D² > umbral en Mahalanobis, o score elevado en otros algoritmos), se dispara el feedback vibrotáctil. Esto traduce la inteligencia del modelo en una intervención física inmediata.
+Para el presente proyecto, la integración natural es: cuando el anomaly detector marca una zancada como anómala (D² > umbral en Mahalanobis, o score elevado en otros algoritmos), se dispara el feedback vibrotáctil. Esto traduce la inteligencia del modelo en una intervención física inmediata. *(Decidido después: monitoreo y alerta, no corrección: un score designado se evalúa sobre una ventana de zancadas y sólo una anomalía sostenida dispara la alerta, con tres bandas por paciente y alertas escasas — ADR-027, SPEC-09.)*
 
 ## 9.4 Diseño del patrón de vibración: pattern-based vs alert-based
 
@@ -793,7 +793,7 @@ Sanchez-Morillo y colaboradores (2025) [Technologies 13(12):588] estudiaron emp�
 - **El feedback basado en patrones (pattern-based) fue calificado como más útil y adecuado para uso regular que las alertas simples.** Patrones de intensidad y duración modulados (ej. "tres pulsos cortos" para asimetría, "un pulso largo" para riesgo de caída) son más interpretables que un único pulso genérico.
 - Los participantes reportaron **diferencias perceptuales claras** entre feedback entregado por órtesis vs muleta, lo que indica percepción dependiente del dispositivo y del sitio anatómico de la vibración.
 
-La conclusión orientativa: la estrategia de feedback debe diseñarse cuidadosamente, no es una decisión secundaria al hardware. Para el presente proyecto, se propone diseñar al menos tres patrones distintivos: uno para anomalía leve (un pulso suave), uno para anomalía marcada (dos pulsos), y uno para riesgo de caída (un pulso largo de mayor intensidad). Los patrones deben ser calibrables por paciente para ajustar a sensibilidad individual.
+La conclusión orientativa: la estrategia de feedback debe diseñarse cuidadosamente, no es una decisión secundaria al hardware. Para el presente proyecto, se propone diseñar al menos tres patrones distintivos: uno para anomalía leve (un pulso suave), uno para anomalía marcada (dos pulsos), y uno para riesgo de caída (un pulso largo de mayor intensidad). Los patrones deben ser calibrables por paciente para ajustar a sensibilidad individual. *(Decidido después: los tres patrones se distinguen por ritmo —uno, dos o un pulso largo—, no por intensidad fina, porque el motor ERM por PWM discrimina bien ritmos y mal intensidades; vibran las dos plantillas — ADR-027.)*
 
 ## 9.5 Riesgo de carga cognitiva en adultos mayores
 
@@ -820,7 +820,7 @@ Las implicaciones para el presente proyecto:
 
 La validación de cualquier dispositivo wearable contra un gold standard requiere métricas estadísticas específicas. Las consolidadas en la literatura de smart insoles son:
 
-**Intraclass Correlation Coefficient (ICC):** mide la concordancia entre dos mediciones simultáneas del mismo parámetro con dos instrumentos. Va de 0 (sin acuerdo) a 1 (acuerdo perfecto). Umbrales convencionales de interpretación: ICC > 0.90 es excelente, 0.75-0.90 es bueno, 0.50-0.75 es moderado, <0.50 es pobre. Riglet et al. (2023) reportan ICC > 0.90 para speed, cadence, stride length, stride time y stance time en su validación de DSPro. Lim et al. (2025) reportan ICC = 0.97 para stride time izquierdo vs GaitRite. Estos valores son el benchmark al que el presente proyecto debe apuntar.
+**Intraclass Correlation Coefficient (ICC):** mide la concordancia entre dos mediciones simultáneas del mismo parámetro con dos instrumentos. Va de 0 (sin acuerdo) a 1 (acuerdo perfecto). Umbrales convencionales de interpretación: ICC > 0.90 es excelente, 0.75-0.90 es bueno, 0.50-0.75 es moderado, <0.50 es pobre. Riglet et al. (2023) reportan ICC > 0.90 para speed, cadence, stride length, stride time y stance time en su validación de DSPro. Lim et al. (2025) reportan ICC = 0.97 para stride time izquierdo vs GaitRite. Estos valores son el benchmark al que el presente proyecto debe apuntar. *(Por ahora el proyecto no valida contra un gold standard: no hay acceso al MoCap — CP-33.)*
 
 **Bland-Altman plots:** gráficos que muestran la diferencia entre dos mediciones simultáneas en función del promedio de ambas, junto con la media de la diferencia (bias) y los límites de acuerdo del 95% (media ± 1.96 × SD). Permiten visualizar tanto el sesgo sistemático como la variabilidad random. Tanto Riglet como Lim los emplean.
 
@@ -870,7 +870,7 @@ Para el presente proyecto, este marco es directamente aplicable a la fase clíni
 
 El modelo de RCT pilot trial está bien establecido para evaluar smart insoles y wearables de rehabilitación. Guo et al. (2023) [JMIR mHealth 11:e40416] ejecutaron exactamente este tipo de estudio en stroke con su sistema wearable de remote rehabilitation training (registro chino ChiCTR2200061310). El paper de Ma et al. (2017) corresponde a estudios registrados (ChiCTR-IPB-15006530 y HKCTR-1853), aunque con cohorte pequeña (N=8).
 
-Para el presente proyecto se propone una estructura de validación de tres niveles:
+Para el presente proyecto se propone una estructura de validación de tres niveles: *(Decidido después: por ahora no se valida contra un gold standard —no hay acceso al MoCap del ITBA— y el protocolo de captura, con quién, cuántos y contra qué referencia, sigue abierto — CP-33.)*
 
 **Nivel 1 — Funcional con sujetos sanos.** Cohorte de N=25-30 sujetos sanos siguiendo el tamaño muestral de Riglet (N=30) y Lim (N=25), caminando en pista de 10 metros y treadmill a tres velocidades, con el dispositivo y un gold standard simultáneo (motion capture óptico o GaitRite según disponibilidad). Outcomes: ICC > 0.90 para parámetros espacio-temporales básicos, Bland-Altman para acuerdo absoluto.
 
@@ -902,7 +902,7 @@ Frente a este panorama, la contribución original del presente proyecto se ubica
 
 2. **Detección de anomalías one-class personalizada y adaptativa** con calibración inicial por paciente y actualización online de los parámetros del modelo durante uso.
 
-3. **Inferencia íntegramente edge**, sin dependencia de cloud, con latencia objetivo <50 ms desde la finalización de la zancada hasta el feedback.
+3. **Inferencia íntegramente edge**, sin dependencia de cloud, con latencia objetivo <50 ms desde la finalización de la zancada hasta el feedback. *(Decidido después: la inferencia en tiempo real corre en el borde —la cintura o, si no entra, el host— y nunca en la nube; el reentrenamiento va en el worker; el feedback es de monitoreo por ventana, sin objetivo de <50 ms — ADR-011 rev, ADR-013, ADR-027.)*
 
 4. **Biofeedback vibrotáctil cerrado** en el mismo dispositivo, con patrones diferenciados por tipo de anomalía detectada, calibrados para minimizar carga cognitiva.
 
@@ -916,7 +916,7 @@ Es importante para el marco teórico reconocer explícitamente las limitaciones 
 
 - **Cohorte de validación clínica pequeña.** En el alcance del proyecto inicial, la validación con pacientes con stroke será necesariamente un piloto (N=8-15), insuficiente para conclusiones definitivas pero adecuado para proof of concept (como Ma 2017 con N=8). Validación en cohortes mayores es trabajo futuro.
 
-- **Limitación de sensores frente a Brasiliano (2026).** Cinco de las nueve features más discriminativas de Brasiliano provienen de sensores en cabeza/tronco que el proyecto no instrumenta. El sistema deberá compensar esta limitación con la complementariedad de los FSRs (no presentes en Brasiliano) y con la mayor riqueza de las features locales del pie.
+- **Limitación de sensores frente a Brasiliano (2026).** Cinco de las nueve features más discriminativas de Brasiliano provienen de sensores en cabeza/tronco que el proyecto no instrumenta. El sistema deberá compensar esta limitación con la complementariedad de los FSRs (no presentes en Brasiliano) y con la mayor riqueza de las features locales del pie. *(Resuelta después por la unidad de cintura y el bloque I de tronco, hoy apagado en el set activo — ADR-030, ADR-040.)*
 
 - **Heterogeneidad clínica.** El stroke no es una enfermedad homogénea; los pacientes en cohortes piloto variarán en lateralidad, severidad, tiempo desde el evento, comorbilidades. La personalización mitiga pero no elimina este desafío.
 
