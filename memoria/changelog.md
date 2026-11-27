@@ -2,6 +2,28 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-11-27 — Propuesta de placa propia (CP-39) y corrección de la guía de alimentación
+
+- **Pedido de Tobías:** diseñar desde cero la placa de la máxima, con 4 FSR, el motor y una alimentación nueva, lo más chica posible, para fabricarla en China y retirarla allá. Antes de diseñarla, definir qué es lo óptimo según el código para la mínima y la máxima.
+- **Nuevo `docs/arquitectura/placa_v2_propuesta.md` (propuesta, sin decidir).** Usa el mismo micro y la misma radio que el Pico 2 W, como chips sueltos:
+  - RP2350B, con 8 ADC: los 4 FSR van directo, sin el mux de ADR-041;
+  - RM2 (CYW43439), con los pines de radio del Pico 2 W, como la placa `pimoroni_pico_plus2_w_rp2350.h` del pico-sdk;
+  - flash de 16 MB e ICM-45686 por SPI;
+  - cargador BQ25155: power path, ship mode de 10 nA, botón MR, ADC de batería, ≤500 mA;
+  - buck-boost TPS63802, riel de los FSR conmutado y motor por MOSFET.
+
+  Fabricación recomendada: JLCPCB, que entrega dentro de China con IVA. El RM2 va por compra global o consignación.
+- **Nueva CP-39,** con 8 decisiones abiertas: dónde van la electrónica y la celda, IMU, RP2350B o A, encendido, conector de carga, PSRAM, motor y una sola placa. No se tocó ningún ADR; si se adopta, cambian ADR-026, ADR-030, ADR-035, ADR-041 y SPEC-04.
+- **Corrección de `esquema_alimentacion.md`,** verificada en el datasheet del Pico 2 W (RP-008304-DS-2):
+  - §6 decía que, con la celda en VSYS, programar con la batería puesta era seguro, y no lo es. D1 sólo bloquea VSYS→VBUS: al enchufar el USB del Pico, el 5 V carga la celda por D1 sin control. El datasheet (§3.5) permite VSYS directo sólo sin USB.
+  - Se agregaron el paso 7 de §5 (abrir el switch antes de enchufar el USB) y una nota en §7 que apunta a CP-39.
+  - El regulador del Pico 2 W es el RT6154, no el RT6150; se corrigió también en `esquema_alimentacion.mermaid`.
+- **Archivos:**
+  - `docs/arquitectura/placa_v2_propuesta.md` (nuevo);
+  - `docs/arquitectura/esquema_alimentacion.md` y `esquema_alimentacion.mermaid`;
+  - `docs/cuestiones_pendientes.md` y `docs/arquitectura/Arquitectura_Sistema_Marcha.md`;
+  - `CLAUDE.md`, `README.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-11-27 — Vistas y arquitectura alineadas con los ADR
 
 - **Pedido de Juan:** antes de empezar a programar, ajustar las vistas y la arquitectura a todas las decisiones tomadas (ADR-000 a 064), leyendo todo el repo con subagentes. Las decisiones no se reabrieron: donde un documento contradecía un ADR vigente, se corrigió el documento.

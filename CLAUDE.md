@@ -68,6 +68,7 @@ tesis/
 │   ├── arquitectura/          # maestro (índice+overview) + vistas/ + stack_tecnologico.md
 │   │   ├── vistas/            # 1 sistema · 2 firmware (+ specs) · 3 datos-ml (+ análisis) · 4 backend
 │   │   ├── esquema_alimentacion.md   # hardware, cableado y checklist del PCB
+│   │   ├── placa_v2_propuesta.md     # propuesta de placa propia para la máxima (CP-39, sin decidir)
 │   │   └── *.mermaid          # topología, ER, ciclo de modelos, adquisición, calibración, alimentación
 │   ├── decisiones/            # bitácora de ADRs + índice — única lista de decisiones
 │   ├── investigacion/         # bibliografía (22 papers), features, pinout, fundamentos
@@ -183,7 +184,7 @@ El autor ve `CONFLICT (content): Merge conflict in <archivo>`. Vos resolvés **e
 
 ## Cuestiones pendientes
 
-El registro vivo está en **`docs/cuestiones_pendientes.md`** — **única fuente de verdad, y este archivo no la duplica**. Al 2026-11-08 hay **13 abiertas** y **25 resueltas**. Copiar la lista acá fue justamente lo que la desactualizó antes: vale la misma regla que ADR-037 (esquema) y ADR-039 (decisiones) — *una sola fuente, varios consumidores*.
+El registro vivo está en **`docs/cuestiones_pendientes.md`** — **única fuente de verdad, y este archivo no la duplica**. Al 2026-11-27 hay **14 abiertas** y **25 resueltas**. Copiar la lista acá fue justamente lo que la desactualizó antes: vale la misma regla que ADR-037 (esquema) y ADR-039 (decisiones) — *una sola fuente, varios consumidores*.
 
 **La única que amerita alerta en el onboarding:** **CP-21** (port de `pico-tflmicro` a RP2350) es la **única cuestión abierta que puede voltear una decisión ya tomada** (ADR-020/SPEC-08). El mantenedor de `pico-tflmicro` confirmó en el issue #18 (cerrado el 27/12/2024) que corre en RP2350, pero el README sigue nombrando sólo el RP2040. Se descarta con una prueba de banco aislada, sin necesidad del firmware del proyecto, y conviene hacerla **antes** de escribir firmware que dependa de SPEC-08.
 

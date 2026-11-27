@@ -40,7 +40,7 @@ flowchart TB
     CELL[("LiPo 102050<br/>3.7 V - 1000 mAh<br/>PCM 2 A integrado")]
     SW["Switch de servicio<br/><i>corta el positivo</i>"]
     VSYS["<b>VSYS - pin 39</b><br/>entrada del sistema<br/>1.8 a 5.5 V"]
-    REG["RT6150 buck-boost<br/><i>interno del Pico</i>"]
+    REG["RT6154 buck-boost<br/><i>interno del Pico</i>"]
     V33["<b>3V3 OUT - pin 36</b><br/>3.3 V fijos y regulados"]
     IMU["MPU-6050<br/><i>VCC</i>"]
     FSR["Divisores FSR<br/>punta + talon<br/><i>excitacion ratiometrica</i>"]
@@ -133,16 +133,17 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 4. Confirmar que **nada** quedó conectado a **VBUS (pin 40)**.
 5. Con el sistema andando, verificar que el nodo del divisor FSR **con el sensor totalmente comprimido** no supere 3,3 V.
 6. Si el IMU es un módulo tipo GY-521: verificar a dónde van sus **pull-ups de I²C** (deben ir al lado de 3,3 V, nunca a 5 V — los GPIO del RP2350 no toleran 5 V).
+7. **Antes de enchufar el USB del Pico, abrir el switch.** Con la celda en VSYS, el USB la cargaría a través de D1 sin control (ver §6).
 
 ---
 
 ## 6. Por qué este esquema (resumen del análisis)
 
 - **La salida de 5 V del módulo no sirve como alimentación permanente.** Comprobado en banco: el boost arranca apagado (necesita que se enchufe el USB para encenderse) y **se apaga solo cuando el consumo es bajo** — comportamiento propio de estos integrados de carga/descarga. Con el micro en dormant (~800 µA) el boost cortaría, lo que hace **imposible** el *wake-on-motion* de CP-19.
-- **Alimentar VSYS desde la celda es lo que documenta el fabricante.** El datasheet del Pico 2 indica que es seguro alimentar por VSYS en el rango 1,8–5,5 V y menciona explícitamente las celdas de litio. El **RT6150 buck-boost** mantiene 3,3 V estables en todo el rango de descarga.
-- **Se elimina una conversión y una caída de diodo.** El camino anterior era celda → boost 5 V → **D1 (Schottky)** → RT6150 → 3,3 V. El nuevo es celda → RT6150 → 3,3 V. Se recupera del orden del **20 % de autonomía**, que es lo que hace la diferencia entre cumplir o no el objetivo de ≥8 h de CP-09.
+- **Alimentar VSYS desde la celda es lo que documenta el fabricante.** El datasheet del Pico 2 W indica que es seguro alimentar por VSYS en el rango 1,8–5,5 V **si no se usa el puerto USB**, y menciona explícitamente las celdas de litio. El **RT6154 buck-boost** mantiene 3,3 V estables en todo el rango de descarga.
+- **Se elimina una conversión y una caída de diodo.** El camino anterior era celda → boost 5 V → **D1 (Schottky)** → RT6154 → 3,3 V. El nuevo es celda → RT6154 → 3,3 V. Se recupera del orden del **20 % de autonomía**, que es lo que hace la diferencia entre cumplir o no el objetivo de ≥8 h de CP-09.
 - **Menos ruido en el ADC.** El boost aportaba **100 mV de ripple** a la excitación de los FSR. Alimentar los divisores desde el mismo riel que referencia el ADC hace la medición **ratiométrica**: la deriva del riel se cancela en la lectura. Refuerza el objetivo de SNR de ADR-014.
-- **Programar con la batería puesta pasa a ser seguro.** Con la celda en VSYS, el diodo D1 hace *power ORing* (gana la fuente más alta y no hay retroalimentación al USB). Con el módulo en VBUS, en cambio, quedaban **dos fuentes de 5 V unidas directamente** (la del módulo y la de la laptop).
+- **Programar con la batería puesta NO es seguro con este esquema** *(corregido el 2026-11-27: antes decía que sí)*. D1 sólo impide que VSYS alimente al USB; no impide lo contrario. Con la celda conectada directo a VSYS, al enchufar el micro-USB del Pico el 5 V carga la celda a través de D1, sin límite de corriente ni de tensión, y sólo la frena el PCM de la celda, que actúa por encima de los 4,2 V. El datasheet del Pico 2 W (§3.5) permite alimentar VSYS directo sólo si no se usa el USB; para usar las dos fuentes, pide un Schottky o un P-FET entre la celda y VSYS (figuras 9 y 10) o un cargador con *power path* (figura 11). **Hasta la placa nueva: abrir el switch antes de enchufar el USB del Pico** (§5, paso 7). La placa propia lo resuelve con el *power path* del cargador (CP-39). Lo que sí sigue valiendo: con el módulo en VBUS quedaban **dos fuentes de 5 V unidas directamente** (la del módulo y la de la laptop).
 
 **Autonomía estimada** (1000 mAh, alimentando VSYS directo): ~10 h a 100 mA de consumo medio; **>50 días** en dormant a 800 µA. El reposo no es el problema — el consumo activo sí (CP-09).
 
@@ -151,6 +152,8 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 ## 7. Checklist de la próxima rev del PCB
 
 > Consolidado para que sea **una sola vuelta de rediseño**. Incluye lo de alimentación y todo lo demás que quedó pendiente de placa.
+>
+> **Propuesta del 2026-11-27: placa propia.** Para esta revisión se propone una placa propia para la máxima (RP2350B + RM2) que resuelve por diseño los ítems 1 a 6, 8 y 9: `placa_v2_propuesta.md`, con las decisiones abiertas en **CP-39**. Hasta que se decida, este checklist sigue vigente.
 
 | # | Cambio | Prioridad | Ref |
 |---|---|---|---|
@@ -178,6 +181,6 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 ---
 
 ## Referencias
-- Datasheet Raspberry Pi Pico 2 — rango de VSYS (1,8–5,5 V), RT6150 buck-boost, alimentación por batería y *power ORing* con D1.
+- Datasheet Raspberry Pi Pico 2 W (RP-008304-DS-2, §3.3–3.6) — rango de VSYS (1,8–5,5 V), RT6154 buck-boost, alimentación por batería, *power ORing* con D1 y su condición: sin usar el USB, o con un Schottky o P-FET entre la celda y VSYS.
 - Especificación de la celda 102050 (1000 mAh): 10 × 20 × 52 mm, carga estándar 0,2C / máx 0,5C, PCM 2 A.
 - ADR-014 (adquisición y SNR del ADC) · ADR-026 (lectura del IMU, DATA_READY) · ADR-028 (sin botón, gesto por IMU) · CP-01 · CP-09 · CP-18 · CP-19.
