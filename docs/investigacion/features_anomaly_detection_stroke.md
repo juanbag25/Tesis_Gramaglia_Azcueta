@@ -188,8 +188,11 @@ Aprovechando lo que se puede calcular efectivamente con tu hardware, y priorizan
 
 Fórmula:
 ```
-LDLJ = −ln( (t2−t1)·max(||a(t)||) · ∫|a'(t)|² dt )
+LDLJ-A = −ln( ((t2−t1) / a_peak²) · ∫ ‖ȧ(t)‖² dt ),   a_peak = max‖a(t) − ā‖   (#32, #33)
+LDLJ-V = −ln( ((t2−t1)³ / ω_peak²) · ∫ ‖ω̈(t)‖² dt ),  ω_peak = max‖ω(t)‖      (#34)
 ```
+*(Corregidas el 2026-11-27: la versión anterior multiplicaba por el pico en vez de dividir por su cuadrado y no era adimensional. Verificadas contra el código de los autores —Melendez-Calderon, Shirota y Balasubramanian 2021—; falta cotejarlas con las Ec. 2 y 16 del paper.)*
+
 *Importante:* en Brasiliano se calculaba sobre IMUs de cabeza/esternón porque la cadena cinemática filtra y amplifica el jerk hacia arriba. Aplicado al pie, el LDLJ puede ser dominado por choques de heel-strike. Conviene calcularlo solo durante la fase de swing.
 
 ### Bloque H — Frecuencia / Entropía (OPCIONALES — para refinamiento)

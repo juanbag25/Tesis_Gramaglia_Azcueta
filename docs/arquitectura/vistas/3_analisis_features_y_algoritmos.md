@@ -85,9 +85,9 @@ Placement por defecto: casi todo es **per-pie (plantilla)**; lo **bilateral** (c
 
 | # | Feature | Cálculo | Entrada/Dependencia | Dónde | Fase |
 |---|---|---|---|---|---|
-| 32 | LDLJ de accel AP | −ln((t2−t1)·max‖a‖·∫\|a′\|²dt) **sólo en swing** | IMU accel + segmentación swing | plantilla | 3 |
+| 32 | LDLJ de accel AP | −ln( ((t2−t1) / a_peak²) · ∫ ‖ȧ(t)‖² dt ) entre t1 y t2, con ȧ = da/dt y a_peak = max‖a(t) − ā‖ (ā = media de a en la zancada) **sólo en swing** *(verificado contra el código de los autores; falta cotejar con la Ec. 16 del paper)* | IMU accel + segmentación swing | plantilla | 3 |
 | 33 | LDLJ de accel ML | idem en eje ML | idem | plantilla | 3 |
-| 34 | LDLJ de velocidad angular | idem sobre ω (mejor SNR) | IMU gyro + swing | plantilla | 3 |
+| 34 | LDLJ de velocidad angular | −ln( ((t2−t1)³ / ω_peak²) · ∫ ‖ω̈(t)‖² dt ) entre t1 y t2, con ω̈ = d²ω/dt² y ω_peak = max‖ω(t)‖ — forma de velocidad (LDLJ-V), porque ω es una velocidad angular; mejor SNR *(decidido con Juan el 2026-11-27; verificado contra el código de los autores; falta cotejar con las Ec. 2 y 15 del paper, que corrige el giróscopo por la rotación del sensor)* | IMU gyro + swing | plantilla | 3 |
 
 ### Bloque H — Frecuencia / entropía *(opcionales; más caros)*
 

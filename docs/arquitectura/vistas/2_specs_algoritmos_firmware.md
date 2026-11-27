@@ -377,7 +377,7 @@ Cada feature se calcula **por zancada**, sobre el segmento entre `IC(n)` e `IC(n
 
 ### #47 — LDLJ de tronco
 
-**Cálculo.** Misma fórmula que el bloque G (SPEC de referencia: features #32-34): `LDLJ = −ln((t₂−t₁) · max‖a‖ · ∫|a′|² dt)`, aplicada a la aceleración de tronco sobre la zancada.
+**Cálculo.** Misma fórmula que #32-33 del bloque G (LDLJ-A, sobre aceleración): `LDLJ-A = −ln( ((t₂−t₁) / a_peak²) · ∫ₜ₁^ₜ₂ ‖ȧ(t)‖² dt )`, con `ȧ = da/dt` y `a_peak = max ‖a(t) − ā‖` (`ā` = media de `a` en la zancada) *(verificado contra el código de los autores; falta cotejar con la Ec. 16 del paper)*, aplicada a la aceleración de tronco sobre la zancada.
 
 **Diferencia clave con el LDLJ del pie.** En el pie, el LDLJ se calcula **sólo en swing** para evitar la contaminación de los impactos de heel-strike y push-off (adaptación propia del proyecto, documentada en el marco teórico). **En el tronco eso no hace falta**: la cadena cinemática filtra los impactos, y es precisamente por eso que Brasiliano lo mide en tronco y esternón. **Se calcula sobre la zancada completa.**
 
