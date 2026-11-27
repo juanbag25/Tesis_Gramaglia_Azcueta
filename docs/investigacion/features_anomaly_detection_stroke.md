@@ -2,6 +2,8 @@
 
 Síntesis de la literatura más relevante (2022-2026) sobre qué features han mostrado mejor rendimiento en la clasificación de marcha patológica vs marcha sana, con sensores compatibles con plantilla inteligente (FSR + IMU embebido en el pie).
 
+> **Nota (2026-11-27).** Esta es la síntesis bibliográfica de la que salió el catálogo; no es el catálogo vigente. El vigente —47 features en bloques A–I, con los FSR en cuentas del ADC (ADR-058) y Mahalanobis como detector base (ADR-029)— está en la Vista 3 (`../arquitectura/vistas/3_vista_datos_ml.md`) y su satélite. Donde este documento difiere (cantidad de features, 3-4 FSR, fuerzas en newtons, OC-SVM como pipeline, IHR desde el pie), manda la Vista 3.
+
 ---
 
 ## Estudio de referencia 1: Brasiliano et al. (2026), Scientific Reports

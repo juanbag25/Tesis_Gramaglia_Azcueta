@@ -10,8 +10,8 @@ Carpeta con notas de los papers solicitados. Cada archivo contiene: cita complet
 |---|---|
 | `fundamento_dft_ihr.md` | **De la DFT al Improved Harmonic Ratio.** Desarrollo matemático completo: formulación de la DFT, ortogonalidad de la base (con demostración), por qué el bin *k* es el armónico *k* de la zancada, teorema de simetría de media onda que fundamenta la separación par/impar, análisis del *spectral leakage*, y consecuencias prácticas para el firmware. Base de **ADR-040** y **SPEC-10**. |
 | `ihr_armonicos_explicacion.html` | Figura de apoyo del anterior (abrir en el navegador). |
-| `alineacion_features_algoritmos.md` | Informe de auditoría de alineación features/algoritmos contra el corpus (2026-07-21). |
-| `features_anomaly_detection_stroke.md` | Catálogo de features derivado de la bibliografía. |
+| `alineacion_features_algoritmos.md` | Informe de auditoría de alineación features/algoritmos contra el corpus (2026-07-21). **Histórico:** sus acciones se resolvieron en ADR-029, 030 y 038. |
+| `features_anomaly_detection_stroke.md` | Catálogo de features derivado de la bibliografía (el vigente está en la Vista 3). |
 | `pinout_pico2.md` | Pinout de referencia del Pico 2 W. |
 
 ## Estado de extracción

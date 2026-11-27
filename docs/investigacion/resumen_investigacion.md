@@ -17,7 +17,7 @@ Existe un **documento de trabajo del marco teórico** (~17.700 palabras, 11 bloq
   - **Mahalanobis:** actualiza zancada a zancada vía media móvil exponencial (EMA).
   - **Isolation Forest:** reentrena periódicamente sobre un buffer circular.
   - **Autoencoders (denso / LSTM):** reentrenan offline en hardware vinculado, con pesos cuantizados desplegados al firmware.
-- **Distinciones métricas clave:** ICC (umbral >0,90 = concordancia excelente; penaliza el sesgo sistemático, a diferencia de Pearson r); AUC-ROC como métrica probabilística independiente de umbral; distancia de Mahalanobis como z-score multivariado con matriz de covarianza inversa y umbrales calibrados por chi-cuadrado.
+- **Distinciones métricas clave:** ICC (umbral >0,90 = concordancia excelente; penaliza el sesgo sistemático, a diferencia de Pearson r); AUC-ROC como métrica probabilística independiente de umbral; distancia de Mahalanobis como z-score multivariado con matriz de covarianza inversa y umbrales calibrados por chi-cuadrado (en el proyecto, el método del umbral sigue abierto: CP-37).
 - **La cuantización (int8) es ortogonal** a la elección de arquitectura del modelo — aplicable tanto a autoencoders densos (sobre vectores de ~25 features) como a LSTM autoencoders (sobre señal cruda en ventanas ~100 muestras × 8 canales; con el crudo post-AHRS de ADR-042 son 11 canales por pie).
 
 ## Algoritmos candidatos evaluados

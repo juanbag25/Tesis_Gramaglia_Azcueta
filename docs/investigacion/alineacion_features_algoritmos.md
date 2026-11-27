@@ -2,7 +2,7 @@
 
 > **Propósito.** Verificar que el catálogo de features (Vista 3, bloques A–I) y los algoritmos (Mahalanobis, Isolation Forest, AE denso int8, LSTM AE + taxonomía L/E/H/W) se alinean con lo que respaldan el **marco teórico**, el **documento de features**, el **anteproyecto** y los **22 papers** de la investigación.
 > **Método.** Revisión por 5 subagentes (marco teórico · doc de features + anteproyecto · papers 01–07 · 08–14 · 15–22), cada uno auditando su fuente contra el catálogo. Fecha: 2026-07-21.
-> **Estado.** Informe de hallazgos — **no** se editó ningún doc de arquitectura. Las acciones esperan decisión.
+> **Estado.** **Histórico.** Informe de hallazgos del 2026-07-21: sus acciones ya se decidieron (ADR-029, ADR-030 y ADR-038). El catálogo vigente —47 features en bloques A–I— está en la Vista 3 (`../arquitectura/vistas/3_vista_datos_ml.md`); ante cualquier diferencia, manda la Vista 3.
 
 ---
 
