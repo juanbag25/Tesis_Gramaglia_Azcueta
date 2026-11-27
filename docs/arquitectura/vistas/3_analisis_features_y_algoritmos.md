@@ -47,7 +47,7 @@ Placement por defecto: casi todo es **per-pie (plantilla)**; lo **bilateral** (c
 
 *(Instanciación del bloque C — **ADR-038**: **#12, #13 y #14 se instancian por FSR × sub-fase del apoyo** (carga `[IC,MS]` / propulsión `[MS,TO]`, SPEC-02) → con 2 FSR, cada una da 4 instancias; con 4 FSR, 8. **#15** (contact time por región) no se parte; **#16** (loading rate) queda con **dominio explícito** en la sub-fase de carga; **#17** (time-to-peak) sigue medido desde IC. Relevante para el conteo real del vector y para la modularidad — la instanciación no crea entradas nuevas de catálogo.)*
 
-*(Unidades — **ADR-058**: por ahora los FSR se trabajan en **cuentas del ADC**, sin curva de fuerza. #15 y #17 no cambian, porque dependen de cuándo pasa algo; #12, #13, #14 y #16 quedan en cuentas: sirven para comparar al paciente consigo mismo, no con valores en newtons. Las comparaciones entre sensores distintos —#19, la simetría izquierda–derecha de estas features y el cruce de MS— quedan sesgadas por la diferencia de sensibilidad entre piezas: mitigación propuesta en CP-35.)*
+*(Unidades — **ADR-058**: por ahora los FSR se trabajan en **cuentas del ADC**, sin curva de fuerza. #15 y #17 no cambian, porque dependen de cuándo pasa algo; #12, #13, #14 y #16 quedan en cuentas, y #19 y #44 (razones entre sensores) también se definen en cuentas: sirven para comparar al paciente consigo mismo, no con valores en newtons. Las comparaciones entre sensores distintos —#19, la simetría izquierda–derecha de estas features y el cruce de MS— quedan sesgadas por la diferencia de sensibilidad entre piezas: mitigación propuesta en CP-35.)*
 
 ### Bloque D — Simetría / ratio *(diferencial de ACV)*
 
@@ -107,9 +107,9 @@ El marco teórico daba por perdidas las features de tronco/lower-back de Brasili
 
 | # | Feature | Cálculo | Entrada/Dependencia | Dónde | Fase |
 |---|---|---|---|---|---|
-| 45 | **Improved Harmonic Ratio ML** *(ex-I1; renumerada 2026-08-18, ADR-040)* | `Σ P(intrínsecos) / Σ P(intrínsecos+extrínsecos)` sobre el espectro de la accel ML del tronco, por zancada. **En ML los intrínsecos son los armónicos impares** (en vertical y AP, los pares) — la asignación es fija, no depende del paciente. Ventana = una zancada remuestreada a largo fijo → el bin *k* **es** el armónico *k* | IMU cintura + **eventos IC** (segmentación de zancada) + FFT | cintura | exploratoria |
-| 46 | **RMS de accel del tronco** (AP/ML/V) *(ex-I2)* | RMS por eje sobre la zancada | IMU cintura | cintura | exploratoria |
-| 47 | **LDLJ del tronco** *(ex-I3)* | LDLJ sobre accel del tronco, **zancada completa** (a diferencia del bloque G, que va sólo en swing: en el tronco la cadena cinemática ya filtra los impactos) | IMU cintura | cintura | exploratoria |
+| 45 | **Improved Harmonic Ratio ML** *(ex-I1; renumerada 2026-08-18, ADR-040)* | `Σ P(intrínsecos) / Σ P(intrínsecos+extrínsecos)` sobre el espectro de la accel ML del tronco, por zancada. **En ML los intrínsecos son los armónicos impares** (en vertical y AP, los pares) — la asignación es fija, no depende del paciente. Ventana = una zancada remuestreada a largo fijo → el bin *k* **es** el armónico *k* | IMU cintura + **eventos IC** (segmentación de zancada) + FFT | cintura | diferida (ADR-040) |
+| 46 | **RMS de accel del tronco** (AP/ML/V) *(ex-I2)* | RMS por eje sobre la zancada | IMU cintura | cintura | diferida (ADR-040) |
+| 47 | **LDLJ del tronco** *(ex-I3)* | LDLJ sobre accel del tronco, **zancada completa** (a diferencia del bloque G, que va sólo en swing: en el tronco la cadena cinemática ya filtra los impactos) | IMU cintura | cintura | diferida (ADR-040) |
 
 **Nota (conteo):** el catálogo nominal es de **47 features (bloques A–I)** — 38 originales (A–H) + 3 de tronco (I, renumeradas #45-47 por ADR-040) + **4 agregadas el 2026-07-21 (ADR-029)** (#39 single support, #40 symmetry angle, #41 avg zero-crossings, #42 sway density —diferida—) + **2 agregadas el 2026-08-18 (ADR-038)**: #43 push-off time ratio, #44 propulsive impulse ratio. Con las instancias por-FSR **× sub-fase** (bloque C) y por-eje (tronco), el vector real es mayor. La **feature selection** (LASSO/SBS/Boruta) reduce al sweet spot **15-25** — lo que refuerza la necesidad de modularidad (Parte B).
 
@@ -141,7 +141,7 @@ El marco teórico daba por perdidas las features de tronco/lower-back de Brasili
 
 | Algoritmo | Clase | Infiere | Reentrena | Entrada | Footprint / Latencia (estimación; valida #11) | Librería (candidata) |
 |---|---|---|---|---|---|---|
-| **Mahalanobis** (+ **sensor de drift**) | **L** | cintura | cintura (EMA de μ, Σ) | vector de features/zancada | KB; **<100 µs**; umbral = percentil 99 de calibración | C propio / **CMSIS-DSP** (álgebra) |
+| **Mahalanobis** (+ **sensor de drift**) | **L** | cintura | cintura (EMA de μ, Σ) | vector de features/zancada | KB; **<100 µs**; umbral = percentil ~99 de calibración (método: CP-37) | C propio / **CMSIS-DSP** (álgebra) |
 | **Isolation Forest** | **E** | cintura (árboles en C) | worker (periódico, buffer circular) | vector de features | 50-100 árboles; decenas de KB; cientos de µs | **scikit-learn** (train); inferencia on-device (tablas de splits) |
 | **Autoencoder denso** | **E** | cintura (int8) | worker | vector de features (~25) | arq. 25-12-6-12-25; **10-50 KB**; ~ms | **TF/Keras** + **TFLite/LiteRT** (PTQ int8) + **TFLite Micro** (ADR-022) |
 | **LSTM autoencoder** | **E/H/W** | según entre (#11) | worker | señal cruda ~100 muestras × 11 canales por pie (ADR-042) | mayor footprint; **decenas de ms** | TF/Keras + TFLite/LiteRT; ref. ejecutable en host |
@@ -174,7 +174,7 @@ Backlog ordenado por dependencia. **#1–#10 resueltos** (cada uno con su ADR/SP
 8. **Runtime de inferencia int8** *(resuelto → ADR-020 / SPEC-08: **TFLite Micro + CMSIS-NN** para las NN int8; Mahalanobis en CMSIS-DSP; Isolation Forest por árboles en C)* — ejecución de los modelos on-device.
 9. **Catálogo de features compartido** (Parte B) *(resuelto → ADR-021: catálogo declarativo + set activo + dos implementaciones con tests de paridad; codegen/C-único descartados; CP-12)*.
 10. **Frameworks de entrenamiento** *(resuelto → ADR-022: **TensorFlow/Keras** + **PTQ int8** con representative dataset, QAT fallback)* — pipeline de cuantización a int8 hacia el runtime del #8.
-11. **Validación de footprint/latencia** *(requiere firmware — fase de implementación)* — presupuestos de **RAM/flash del RP2350** y **latencias por etapa** (Mahalanobis <100 µs; AE denso ~ms; inferencia por-zancada holgada dentro del presupuesto de ~1 Hz de decisiones). **El feedback es terminal/event-locked (ADR-027), no un lazo cerrado <50 ms** → el criterio no es una latencia de bucle sino que la decisión por-zancada entre con margen. Confirma además: reparto de cores de la plantilla (ADR-024 rev), rate del IMU de cintura 100 vs 50 Hz (ADR-026), clase del LSTM AE (E/H/W) y viabilidad de `pico-tflmicro` en RP2350 (ADR-020).
+11. **Validación de footprint/latencia** *(requiere firmware — fase de implementación)* — presupuestos de **RAM/flash del RP2350** y **latencias por etapa** (Mahalanobis <100 µs; AE denso ~ms; inferencia por-zancada holgada dentro del presupuesto de ~1 Hz de decisiones). **El feedback es terminal/event-locked (ADR-027), no un lazo cerrado <50 ms** → el criterio no es una latencia de bucle sino que la decisión por-zancada entre con margen. Confirma además: reparto de cores de la plantilla (ADR-024 rev), rate del IMU de cintura 100 vs 50 Hz (ADR-026), clase del LSTM AE (E/H/W) y viabilidad de `pico-tflmicro` en RP2350 (ADR-020; CP-21: prueba de banco aislada, antes de escribir el firmware que dependa de SPEC-08).
 12. **Selección de features** *(data-driven; requiere dataset capturado)* — qué se **prende** del catálogo según el análisis (LASSO/SBS/Boruta → 15-25 features).
 
 Cada ítem se resuelve con su mini-investigación → decisión → ADR/SPEC → se refleja en la vista correspondiente y en el `stack_tecnologico.md`.

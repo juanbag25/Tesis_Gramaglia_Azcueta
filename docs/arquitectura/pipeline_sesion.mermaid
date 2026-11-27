@@ -23,7 +23,7 @@ sequenceDiagram
     rect rgb(238,243,255)
     Note over UI,CI: FASE 1 - CONEXION Y RECONOCIMIENTO
     UI->>CI: conectar (BLE, bond existente - ADR-028)
-    CI-->>UI: plantillas asociadas, baterias, firmware
+    CI-->>UI: plantillas asociadas, baterias, firmware, ID unico de cada placa (hw_uid)
     CI-->>UI: paciente + version de modelo EN FLASH
     CI-->>UI: temperatura de los 3 IMU + uptime
     Note over UI: la barra de estabilizacion se muestra DESDE ACA
@@ -31,7 +31,7 @@ sequenceDiagram
 
     rect rgb(238,243,255)
     Note over OP,UI: FASE 2 - CONFIGURACION (en paralelo con el warm-up)
-    OP->>UI: paciente
+    OP->>UI: paciente (o alta nueva: sano / afectado y lado afectado - ADR-063)
     OP->>UI: modo (exploratory / operational / edge)
     OP->>UI: adaptation_enabled (si/no)
     end
@@ -61,6 +61,9 @@ sequenceDiagram
     MI-->>UI: indicador en vivo quieto / se movio
     MI->>MI: bias de giro, offset de accel, alineacion anatomica
     CI->>CI: bias de giro y offset de accel de la IMU de la cintura
+    MI-->>UI: promedio de cada FSR en cada pose
+    UI->>UI: cero y carga de pie de cada FSR; F_on / F_off de cada pie (15 % y 10 %)
+    UI->>MI: set_step_thresholds (F_on, F_off) - ADR-062
     CI-->>UI: calibracion OK
     end
 
@@ -75,7 +78,7 @@ sequenceDiagram
 
     rect rgb(238,252,243)
     Note over MI,SB: FASE 7 - SESION CORRIENDO
-    UI->>SB: abrir fila en sessions (modo, adaptation_enabled, host_type)
+    UI->>SB: abrir fila en sessions (modo, adaptation_enabled, host_type, pie de referencia, calibracion de FSR)
     MI->>CI: stream 100 Hz + eventos + features por-pie
     CI->>CI: fusion bilateral + inferencia + decision de feedback
     opt adaptation_enabled = true

@@ -14,7 +14,7 @@
 
 **Objetivo.** Detectar en tiempo real, por pie, el **Initial Contact (IC)**, el **Toe-Off (TO)** y el **Mid-Stance (MS)**, robusto a marcha patológica (drop foot, apoyo de antepié/plano, ausencia de transferencia de carga). Es la **función núcleo** del firmware: su salida alimenta las features espacio-temporales, la segmentación de fases (stance/swing y sub-fases del apoyo), el ZUPT, el emparejado de zancadas izquierda↔derecha en la cintura y el timing del feedback. *(El emparejado usa el reloj ya sincronizado por el backbone: el IC no sincroniza relojes — ADR-004.)*
 
-**Entradas.** FSR en **cuentas del ADC** (100 Hz; sin curva de fuerza por ahora — ADR-058) + IMU (gyro + accel, 100 Hz), todos con `timestamp` (µs) + `seq`. Hoy hay **2 FSR: punta (`F_ante`) y talón (`F_post`)** — ADR-023; el número es configurable (CP-08). Se definen `F_total = Σ FSRᵢ`, y `F_ante` / `F_post` como la suma de los FSR asignados a antepié y retropié en el catálogo (con 2 FSR, uno cada uno).
+**Entradas.** FSR en **cuentas del ADC** (100 Hz; sin curva de fuerza por ahora — ADR-058) + IMU (gyro + accel, 100 Hz), todos con `timestamp` (µs) + `seq`. Hoy hay **2 FSR: punta (`F_ante`) y talón (`F_post`)** — ADR-023; el número es configurable: máximo de diseño 4, con mux en la próxima rev del PCB (ADR-041). Se definen `F_total = Σ FSRᵢ`, y `F_ante` / `F_post` como la suma de los FSR asignados a antepié y retropié en el catálogo (con 2 FSR, uno cada uno).
 
 **Definición robusta (clave para ACV).**
 - **IC = onset de carga:** `F_total` cruza **hacia arriba** el umbral `F_on` — el primer instante de carga, **sin importar la región** (no "talón primero"). Cubre apoyo de antepié/plano y *drop foot*.
@@ -120,7 +120,7 @@
 **Interno.** driver I²C (MPU-6050) → calibración → **Fusion AHRS (Madgwick, 6-DOF)** → *gravity removal*.
 
 **Calibración.**
-- **Estática** ("dejar quieto", post warm-up 2-3 min, sin vibración): bias de giro (promedio), offset de accel (nivelado).
+- **Estática** ("dejar quieto", después del gate térmico —temperatura estable del MPU-6050, ADR-043 rev; cuánto tarda, CP-25—, sin vibración): bias de giro (promedio), offset de accel (nivelado).
 - **Runtime:** re-zero del bias de giro durante el ***stance*** (detectado por FSR) → reduce deriva; sinérgico con el ZUPT.
 - **Anatómica:** pose **pie-plano** en la sesión → alinea el vertical con la gravedad (roll/pitch anatómicos); heading por dirección de marcha (opcional).
 - **Las poses de la sesión (ADR-062).** La calibración estática y la anatómica se hacen en las **dos poses que guía la interfaz** en la fase 5, que sirven a la vez para los FSR: **pose 1, sentado con los pies en el aire (~5 s)** → bias de giro (y el cero de los FSR); **pose 2, parado quieto con el pie plano (~5 s)** → vector gravedad y alineación anatómica (y la carga de pie de los FSR). La interfaz muestra la instrucción, espera el indicador de quietud (SPEC-11) y repite la pose si hubo movimiento. Cierra CP-31.
@@ -256,7 +256,7 @@ Solapamiento (hop) configurable (p. ej. 50 %). **N y hop versionados con `featur
 
 **OTA (ADR-012, ADR-052, ADR-053).** El modelo viaja como **flatbuffer int8** dentro del **sobre** de ADR-053 —cabecera con la estampa, contenido y huella SHA-256— a un slot A/B con rollback. El cargador único de la cintura verifica el identificador, la huella, el paciente y el `feature_set_version` antes de entregarle el contenido a TFLM. Cambiar de modelo = OTA de un sobre nuevo (no reflashear firmware, salvo que cambie el runtime).
 
-**Riesgo / fallback.** El port **RP2350 de `pico-tflmicro` no está mergeado** → validar temprano (llevar patch/fork o portar). Fallback: **CMSIS-NN directo** (sin intérprete) para el AE denso (ADR-020).
+**Riesgo / fallback (CP-21).** El port **RP2350 de `pico-tflmicro` no está mergeado** → validar temprano (llevar patch/fork o portar). Fallback: **CMSIS-NN directo** (sin intérprete) para el AE denso (ADR-020).
 
 **Parámetros.** Arquitectura del AE (p. ej. 25-12-6-12-25), esquema de cuantización int8, tamaño de tensor arena — se fijan en el entrenamiento (#10) y se versionan con el modelo en el registry.
 

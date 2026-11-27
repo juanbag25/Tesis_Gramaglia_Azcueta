@@ -116,7 +116,7 @@ flowchart LR
     LT -- "OTA pesos/firmware" --> CI
 ```
 
-> Diagrama fuente: `diagrama_arquitectura.mermaid`. Otros diagramas: `esquema_base_de_datos`, `ciclo_de_vida_modelos`, `adquisicion_dma_irq`, `calibracion_baseline`, `componentes_backend_app`, `esquema_alimentacion`.
+> Diagrama fuente: `diagrama_arquitectura.mermaid`. Otros diagramas: `esquema_base_de_datos`, `ciclo_de_vida_modelos`, `pipeline_sesion`, `adquisicion_dma_irq`, `calibracion_baseline`, `componentes_backend_app`, `esquema_alimentacion`.
 
 ---
 
@@ -152,7 +152,7 @@ La simetría inter-miembro —el diferencial clínico del sistema— exige relac
 
 | Fase | Qué sube | Para qué |
 |---|---|---|
-| **Exploratoria** | Crudo continuo, **sin features del micro** | Ingeniería y selección de features, barrido de ventanas y algoritmos → congela un `feature_set_version` |
+| **Exploratoria** | Crudo continuo + eventos y zancadas numeradas de la plantilla, **sin features del micro** | Ingeniería y selección de features, barrido de ventanas y algoritmos → congela un `feature_set_version` |
 | **Operativa** (incluye calibración/baseline) | **Features del micro + crudo** | Entrenar *skew-free* (ADR-018) y validar paridad C↔Python sobre ese set nuevo |
 | **Edge** (uso real) | Features + eventos + scores en vivo; **crudo sólo por snippet ante anomalía** | Operación |
 
@@ -187,13 +187,13 @@ La arquitectura es **agnóstica al modelo**: cada modelo declara su **clase** en
 
 ## 9. Ciclo de vida de modelos y OTA
 
-**Dónde entrena:** clase **L en el micro** (nunca toca el worker); clases **E/H/W en el worker** — laptop en la mínima, nube en la máxima. **Supabase no entrena**: es el sistema de registro (sus Edge Functions sólo disparan jobs).
+**Dónde entrena:** clase **L en el micro** (el worker sólo calcula su versión 1 con la sesión de calibración —ADR-057— y no la reentrena); clases **E/H/W en el worker** — laptop en la mínima, nube en la máxima. **Supabase no entrena**: es el sistema de registro (sus Edge Functions sólo disparan jobs).
 
 **Disparo:** por **drift** (Mahalanobis), por **schedule** o **manual**; queda registrado en `retrain_jobs`.
 
 **Despliegue OTA A/B desde el inicio** [ADR-012, ADR-052], por BLE desde el host, con un protocolo propio que retoma tras un corte y verifica la huella SHA-256: pesos (el sobre del artefacto —ADR-053— a un slot de flash, con conmutación atómica) y **firmware completo** (particiones A/B del bootrom del RP2350, sin bootloader propio: la imagen nueva arranca a prueba y, si no se confirma, vuelve la anterior). El riesgo de brickeo se mitiga con A/B + huella + arranque a prueba, y con una prueba obligatoria antes de sellar las plantillas.
 
-**Versionado y respaldo:** los modelos **E/H/W** quedan en la DB (fila en `models` + artefacto en storage) con versión, métricas y linaje, y la anterior se conserva como *last-known-good*. Los de clase **L** no los produce el worker: su estado adaptado sube en el **check-in** de cada sesión y se versiona igual, y en el provisioning de la sesión siguiente vuelve a bajar a la cintura por el mismo protocolo de OTA. **La DB es la fuente de verdad** y el flash del micro una copia de trabajo que se reescribe en cada provisioning [ADR-043 rev]. > **Detalle:** Vista 4 §4.1.
+**Versionado y respaldo:** los modelos **E/H/W** quedan en la DB (fila en `models` + artefacto en storage) con versión, métricas y linaje, y la anterior se conserva como *last-known-good*. Los de clase **L** no los reentrena el worker (sólo calcula la versión 1 —ADR-057—): su estado adaptado sube en el **check-in** de cada sesión y se versiona igual, y en el provisioning de la sesión siguiente vuelve a bajar a la cintura por el mismo protocolo de OTA. **La DB es la fuente de verdad** y el flash del micro una copia de trabajo que se reescribe en cada provisioning [ADR-043 rev]. > **Detalle:** Vista 4 §4.1.
 
 > **Detalle:** mecánica de firmware → **Vista 2 §8**; lado backend y registry → **Vista 4 §6**; ciclo conceptual → **Vista 3 §6** y `ciclo_de_vida_modelos.mermaid`.
 
@@ -219,9 +219,9 @@ La arquitectura es **agnóstica al modelo**: cada modelo declara su **clase** en
 
 | Capa | Tabla | Qué guarda |
 |---|---|---|
-| Metadata | `patients` | Paciente con `external_code` anónimo + PII mínima (año de nacimiento, sexo, lado afectado) |
+| Metadata | `patients` | Paciente con `external_code` anónimo + PII mínima (año de nacimiento, sexo) + `cohort` (`healthy`/`affected`) y lado afectado, obligatorio sólo si afectado (ADR-063); el alta va por `create_patient()` (ADR-059) |
 | Metadata | `devices` | Cada micro: rol (`insole_left`/`insole_right`/`waist`), ID único de la placa, revisión de HW, versión de firmware |
-| Metadata | `sessions` | Sesión de captura: paciente, **fase** (`exploratory`/`operational`/`edge` — ADR-005 rev c), `feature_set_version`, entorno, set de dispositivos, `host_type` (sólo trazabilidad — ADR-034) |
+| Metadata | `sessions` | Sesión de captura: paciente, **modo** `mode` (`exploratory`/`operational`/`edge` — ADR-005 rev c), `feature_set_version`, entorno, set de dispositivos, `host_type` (sólo trazabilidad — ADR-034), `adaptation_enabled` (ADR-043 rev), `reference_foot` (ADR-063), `fsr_calibration` (ADR-062), recta de la hora `clock_*` (ADR-056), `end_reason` y `continues_session_id` (ADR-049) |
 | Seguridad | `patient_access` | Pertenencia `user → patient → rol`; es la base de las políticas RLS (ADR-032) |
 | Blobs | `raw_blobs` | Crudo continuo en Parquet (referencia a object storage) |
 | Blobs | `anomaly_raw_snippets` | Crudo puntual retenido ante anomalía (modo edge) |
@@ -282,7 +282,7 @@ Para saber *qué* se decidió: el índice de la bitácora. Para saber *por qué*
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
 | Coexistencia WiFi-AP + BLE en el CYW43439 | Paquetes caídos / desconexiones en la cintura | Enfrentarla desde la mínima; tuning de intervalos; priorización; pruebas de carga tempranas |
-| Precisión de sincronización insuficiente | Errores en features bilaterales | Backbone con beacon + corrección de drift; **validación empírica de la precisión** contra una referencia común; subir la cadencia del beacon si hace falta. *(El emparejado por IC **no** es fallback: usa el reloj ya sincronizado y no compensa drift — ADR-004.)* |
+| Precisión de sincronización insuficiente | Errores en features bilaterales | Backbone con beacon + corrección de drift; el registro de beacons y correcciones (ADR-061) permite medirla y rehacerla offline; la **validación contra una referencia externa** (pulso cableado) y el presupuesto de error quedan **diferidos a la máxima (CP-28)**; subir la cadencia del beacon si hace falta. *(El emparejado por IC **no** es fallback: usa el reloj ya sincronizado y no compensa drift — ADR-004.)* |
 | Detección de IC poco fiable en marcha muy patológica | Segmentación/emparejado ruidoso | Detección por umbral de FSR (robusta) con confirmación IMU; los eventos dudosos se emiten con baja confianza y `flags` en vez de descartarse (SPEC-01). El IC no participa de la sincronización (ADR-004): si falla, se resiente la segmentación, no el reloj |
 | ML on-device excede recursos del RP2350 | Inferencia lenta / no cabe | Cuantización int8 (TFLite Micro); si un modelo no entra, pasa a **clase H (host)** por config (`inference_target`), con runtime espejo. **Nunca al worker para tiempo real** (ADR-011 rev / ADR-013); la clase W queda para análisis offline |
 | Brickeo por OTA de firmware | Dispositivo inutilizable | A/B del bootrom del RP2350 con arranque a prueba (sin bootloader propio), huella SHA-256, last-known-good y la prueba obligatoria antes de sellar una plantilla (ADR-052) |

@@ -11,14 +11,14 @@ flowchart TB
     subgraph HOST["Host - laptop (minima) / celular (maxima)"]
         direction TB
         ING["Ingesta BLE + buffer local<br/>(bleak)"]
-        UI["UI de control (FastAPI)<br/>paciente - sesion - modo - estado - OTA"]
+        UI["UI de control (FastAPI)<br/>paciente (alta) - sesion - modo - calibracion - provisioning - estado - OTA"]
         MIR["Runtime espejo<br/>(inferencia clase H)"]
         PUE["Puente OTA"]
     end
 
     subgraph SB["Supabase - sistema de registro"]
         direction TB
-        DB[("PostgreSQL 17 - series particionadas<br/>metadata - strides - gait_events<br/>feature_vectors (jsonb) - anomaly_scores")]
+        DB[("PostgreSQL 17 - series particionadas<br/>metadata - strides - gait_events<br/>feature_vectors (jsonb) - anomaly_scores - device_status")]
         OBJ[("Object Storage<br/>crudo Parquet - modelos - firmware")]
         AUTH["Auth + RLS por paciente<br/>tabla patient_access<br/>grants explicitos"]
         REG["Registry de modelos<br/>models - deployments - retrain_jobs"]
@@ -41,7 +41,8 @@ flowchart TB
     WK -->|"registrar version"| REG
     REG -->|"modelo nuevo disponible"| PUE
     OBJ -->|"descarga del artefacto"| PUE
-    PUE -->|"OTA A/B por BLE"| CI
+    PUE -->|"OTA A/B por BLE (tambien provisioning: la DB manda)"| CI
+    CI -->|"check-in: estado L adaptado (version N+1)"| ING
 
     AUTH -.->|"filtra filas por paciente"| DB
     DB -->|"consulta con RLS"| DASH

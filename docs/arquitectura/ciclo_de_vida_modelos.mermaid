@@ -10,7 +10,7 @@ sequenceDiagram
 
     Note over MI,CI: Plantillas calculan features por-pie (captura operativa y edge, no en la exploratoria); la cintura fusiona
 
-    Note over MI,SB: CAPTURA EXPLORATORIA (one-time): crudo-solo -> features off-device (Python); el micro no calcula features
+    Note over MI,SB: CAPTURA EXPLORATORIA (one-time): crudo + eventos IC/TO/MS (la plantilla los detecta y numera sus zancadas en toda captura - ADR-015/046) -> features off-device (Python); el micro no calcula features
     rect rgb(238,243,255)
     Note over CI,SB: CAPTURA OPERATIVA (dataset con set congelado; incl. calibracion/baseline)
     MI->>MI: muestreo 100 Hz + features por-pie + eventos
@@ -18,6 +18,22 @@ sequenceDiagram
     CI->>CI: fusion bilateral (simetria, double support)
     CI->>HO: crudo + features (BLE)
     HO->>SB: guardar crudo (Parquet) + features (DB)
+    end
+
+    rect rgb(250,240,250)
+    Note over HO,WK: VERSION 1 DEL PACIENTE (ADR-057)
+    HO->>SB: datos de la sesion de calibracion (ADR-057)
+    SB->>WK: datos de la calibracion
+    WK->>SB: version 1 (mu, Sigma, umbrales T1-T3) -> models
+    end
+
+    rect rgb(238,252,252)
+    Note over HO,SB: CLASE L - la DB manda (ADR-043 rev)
+    SB->>HO: provisioning: ultima version activa del modelo
+    HO->>CI: OTA al slot A/B (sobre ADR-053)
+    CI->>CI: sesion: mu, Sigma se adaptan en RAM (si adaptation_enabled)
+    CI->>HO: check-in: estado final (si hubo adaptacion)
+    HO->>SB: version N+1 (parent_version = N)
     end
 
     rect rgb(238,252,243)
@@ -46,8 +62,9 @@ sequenceDiagram
     SB->>WK: job (drift/schedule/manual) + datos
     WK->>WK: reentrenar (E/H: pesos int8 ; W: batch/analisis)
     WK->>SB: subir artefacto + version + metricas (registry)
-    SB->>HO: nuevo modelo disponible
-    HO->>CI: OTA A/B (pesos/firmware) + checksum
+    SB->>HO: nuevo modelo disponible (queda en la DB como version activa)
+    Note over HO,CI: baja a la cintura en el provisioning de la sesion siguiente (ADR-043 rev)
+    HO->>CI: OTA A/B (pesos/firmware) + huella SHA-256
     CI->>CI: validar, conmutar slot, last-known-good
     alt modelo nuevo OK
         CI->>HO: ACK version activa

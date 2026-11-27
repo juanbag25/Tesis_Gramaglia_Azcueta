@@ -48,14 +48,14 @@ Muestreo **exacto y periódico** pese a la actividad del radio (el jitter arruin
 
 - **FSR (ADC):** ADC **free-running** a ~**1 kHz** + **DMA** a buffer; **decimación ×10 (promedio) a 100 Hz** → además **baja el ruido del FSR** (√10 ≈ 3,2×). El 1 kHz se decima al vuelo y **se descarta** (sólo viaja el 100 Hz). **Hoy 2 FSR:** punta (ADC0/GP26) + talón (ADC1/GP27) — ADR-023.
 - **IMU (MPU-6050):** lectura en el **tick maestro de 100 Hz** por **DMA** (un timestamp por tupla FSR+IMU), con **ODR interno alto (~1 kHz) + DLPF** (sobremuestreo anti-alias) — **ADR-026**. **DATA_READY** = fallback (traza INT→GPIO en la próxima rev del PCB); FIFO descartada.
-- **Común:** cada muestra con **timestamp (timer µs) + nº de secuencia**; **core dedicado** a adquisición (aislado del radio); buffer DMA para no perder ante picos del radio.
+- **Común:** cada muestra con **timestamp (timer µs) + nº de secuencia**; adquisición en el **core 1**, aislada del radio (core 0 — ADR-024 rev); buffer DMA para no perder ante picos del radio.
 
 > **Diagrama:** `../adquisicion_dma_irq.mermaid` — cadena **timer → IRQ → DMA → buffer** con la **inferencia corriendo al lado**: por qué el muestreo a 100 Hz no lo frena la inferencia (la IRQ sólo la preempta ~µs y el DMA mueve los datos sin CPU). Aplica al core 1 de la cintura (IMU + inferencia juntos).
 
 ## 3. Detección de eventos y ejecución de features
 
 - **IC/TO/MS** (núcleo del firmware): fusión **FSR-primario + confirmación IMU**, per-pie — **SPEC-01** (ADR-015 para IC/TO; **ADR-038** para **mid-stance**, detectado como cruce de carga retropié→antepié). Alimenta features espacio-temporales, segmentación, ZUPT, emparejado de zancadas (sobre el reloj ya sincronizado: el IC no sincroniza — ADR-004) y timing del feedback. **Segmentación stance/swing + sub-fases del apoyo** (carga `[IC,MS]` / propulsión `[MS,TO]`)**:** SPEC-02. **Cada IC abre una zancada y la numera** (`stride_seq`, por pie, desde `arm()`); MS y TO llevan el número de su IC. Es la identidad con la que se guarda todo lo que deriva de esa zancada (ADR-046).
-- **Módulo de features por-pie (ejecución):** el firmware **implementa** las features desde el **catálogo compartido** (definición única, ADR-021); su definición canónica vive en la Vista 3. Corre en **captura operativa y edge** (no en la exploratoria — ADR-005 rev c). Aplica el **set activo** vigente (perfil **2-FSR**: bloque E + #18 **OFF**, ADR-023).
+- **Módulo de features por-pie (ejecución):** el firmware **implementa** las features desde el **catálogo compartido** (definición única, ADR-021); su definición canónica vive en la Vista 3. Corre en **captura operativa y edge** (no en la exploratoria — ADR-005 rev c). Aplica el **set activo** vigente (perfil **2-FSR**: bloque E —#22-25 y #42— y #18 **OFF** por hardware, ADR-023; bloque I —#45-47— **OFF** por alcance, ADR-040).
 - **Dependencias de cómputo:** módulo IMU (orientación/gravedad — SPEC-04), buffer de N zancadas (SPEC-05), stride length/ZUPT (SPEC-03), COP_ML (SPEC-06, **diferido**), FFT/DSP con **CMSIS-DSP** (SPEC-07, ADR-019).
 - **Fusión bilateral (cintura):** simetría (bloque D) y **double support** desde los **eventos alineados** por el backbone de sync — no necesita el crudo de ambos pies co-localizado. Al emparejar una zancada izquierda con una derecha, la cintura numera el **ciclo bilateral** (`cycle_seq`, desde `arm()`): el vector bilateral y los scores se identifican con ese número (ADR-046, SPEC-05).
 - **Features de tronco (cintura, bloque I #45-47 — SPEC-10):** IHR ML, RMS y LDLJ sobre la aceleración del IMU de cintura, segmentada por zancada con los **eventos IC** que llegan de las plantillas. **Diferidas: el bloque está OFF en el set activo** (ADR-040) — el rol queda asignado y la spec escrita, pero no entra en la primera iteración de firmware.
@@ -83,7 +83,7 @@ El detector corre en la **cintura**, pero el **motor está en la plantilla** →
 
 Cada plantilla mantiene un **ring buffer** de crudo; en **edge**, ante una anomalía la cintura **pide el snippet** y se envía. En **captura operativa** se sube el crudo **continuo** junto con las features del micro. En las capturas (exploratoria y operativa) **la cintura sube también su propio crudo** (ADR-048).
 
-**Borrado al cambiar de paciente.** El buffer queda con marcha del paciente anterior, así que el **check-out** (fase 3 del pipeline) lo limpia en las dos plantillas antes de provisionar el modelo nuevo. Es lo que le da mecanismo, en la mínima, al requisito de borrado de ADR-032 — el factory-reset completo sigue diferido a la máxima (ADR-028). [ADR-043 rev; Vista 4 §4.1]
+**Borrado al cambiar de paciente.** El buffer queda con marcha del paciente anterior, así que el **provisioning** (fase 3 del pipeline), si cambió el paciente, lo limpia en las dos plantillas (`wipe_raw_buffers`, SPEC-11) antes de escribir el modelo nuevo. Es lo que le da mecanismo, en la mínima, al requisito de borrado de ADR-032 — el factory-reset completo sigue diferido a la máxima (ADR-028). [ADR-043 rev; Vista 4 §4.1]
 
 ## 8. OTA A/B (pesos + firmware) — [ADR-012 · ADR-052 · ADR-053]
 
@@ -126,6 +126,7 @@ Pico SDK (`hardware_adc/dma/timer/pio/i2c`, `pico_sha256`), **lwIP**, **BTstack*
 **Diagrama de esta vista:** pipeline de firmware (arriba) + `../adquisicion_dma_irq.mermaid` (adquisición por DMA/IRQ sin frenar la inferencia del core 1). Un diagrama de calibración/baseline vive en la Vista 3.
 
 ## Pendiente de definir / investigar (backlog)
+- **Prueba de banco del port de `pico-tflmicro` a RP2350** (CP-21): antes de escribir firmware que dependa de SPEC-08 (ADR-020).
 - **Validación de footprint/latencia** (#11) contra los objetivos: **Mahalanobis <100 µs**, **AE denso ~ms**, y que la **decisión por-zancada entre con margen** dentro del presupuesto de ~1 Hz. *(El objetivo "feedback <50 ms" quedó **derogado por ADR-027**: el feedback es una alerta **terminal por ventana de zancadas**, no un lazo cerrado.)* Incluye confirmar el reparto de cores de la plantilla (ADR-024 rev) y el rate del IMU de la cintura (100 Hz vs 50 Hz — ADR-026).
 
 *(Resueltos: **CP-07** lectura del IMU → ADR-026; **CP-10** patrones de feedback → ADR-027/SPEC-09; **CP-14** pairing BLE → ADR-028; **asignación de cores** → ADR-024 rev; **RTOS y rate del IMU de cintura (CP-17)** → ADR-025/026.)*

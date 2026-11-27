@@ -119,7 +119,7 @@ flowchart TB
                        GND
 ```
 
-Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su resistencia al comprimirse). `R_fija` fija el rango de sensibilidad — típicamente del orden de 10 kΩ, a ajustar según el rango de fuerza esperado (queda como parámetro de calibración).
+Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su resistencia al comprimirse). `R_fija` fija el rango de sensibilidad — típicamente del orden de 10 kΩ, a ajustar en el piloto para que ningún FSR sature (los FSR se leen en cuentas del ADC, sin curva de fuerza — ADR-058).
 
 **Ventaja del riel de 3,3 V:** el nodo del divisor **no puede superar 3,3 V por construcción**, así que es imposible sacar el ADC de rango.
 

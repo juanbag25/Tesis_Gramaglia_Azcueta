@@ -22,6 +22,9 @@ erDiagram
     MODELS ||--o{ SESSION_MODELS : "corre_en"
     SESSIONS ||--o{ DEVICE_STATUS : "canal de estado"
     FEEDBACK_CONFIG ||--o{ SESSIONS : "usada_en"
+    SESSIONS ||--o{ SESSIONS : "continuada_por"
+    SESSIONS ||--o{ MODELS : "produce version (source_session_id)"
+    PATIENTS ||--o{ RETRAIN_JOBS : "pide"
 
     PATIENTS {
         uuid id PK
@@ -58,6 +61,7 @@ erDiagram
         bigint clock_t0_device "recta t_device a UTC (ADR-056)"
         timestamptz clock_t0_utc
         double clock_drift_ppm
+        real clock_fit_rmse_us "residuo del ajuste de la recta"
         uuid feedback_config_id FK "config usada (ADR-059)"
     }
     RAW_BLOBS {
@@ -181,6 +185,7 @@ erDiagram
     RETRAIN_JOBS {
         uuid id PK
         text trigger "drift|schedule|manual"
+        uuid patient_id FK
         uuid model_in FK
         uuid model_out FK
         text status

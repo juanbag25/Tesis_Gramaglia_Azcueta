@@ -7,7 +7,7 @@ flowchart TB
     subgraph PREP["1 - Preparacion (calibraciones fisicas)"]
         direction TB
         FSR["FSR en cuentas del ADC, sin curva de fuerza (ADR-058)<br/>cero, carga de pie y umbrales de cada sesion con dos poses guiadas (ADR-062)"]
-        IMU["Alineacion del frame del IMU<br/>estatica (dejar quieto) + re-zero de giro en stance + pie-plano<br/>SPEC-04"]
+        IMU["Alineacion del frame del IMU<br/>bias de giro y alineacion anatomica en las mismas dos poses (ADR-062)<br/>+ re-zero de giro en stance - SPEC-04"]
     end
 
     subgraph SESION["2 - Sesion de calibracion (~200 zancadas por pie de marcha normal/estable, en tandas - ADR-060)"]
@@ -18,11 +18,11 @@ flowchart TB
         MUE --> FUS --> SUB
     end
 
-    subgraph BASE["3 - Construccion del baseline personalizado (entrenamiento inicial)"]
+    subgraph BASE["3 - Construccion del baseline personalizado (entrenamiento inicial; entran las zancadas validas: sin arranque ni IC de baja confianza, con no_crossover - ADR-064)"]
         direction TB
         MAHA["Mahalanobis: ajuste inicial de mu, Sigma<br/>lo calcula el worker: version 1 (ADR-057)"]
         OTROS["Baseline de los demas modelos<br/>(clase E: AE denso, Isolation Forest)"]
-        UMBR["Umbral por paciente<br/>percentil ~99 de la calibracion (metodo: CP-37)"]
+        UMBR["Umbrales por paciente (T1-T3 de feedback_config, ADR-057)<br/>percentil ~99 de la calibracion (metodo: CP-37)"]
         MAHA --> UMBR
         OTROS --> UMBR
     end

@@ -44,11 +44,11 @@
 |---|---|---|---|
 | DB / plataforma | **Supabase** (Postgres 17 + Storage + Auth) | persistencia, storage de modelos, auth/RLS | decidido (ADR-006/007/044) |
 | Series particionadas | **`pg_partman`** + **`pg_cron`** (extensiones de Postgres en Supabase) | particiones mensuales creadas por adelantado; mantenimiento diario y cierre de particiones | decidido (ADR-044/047) |
-| Worker ↔ DB | **supabase-py** | pull datos / push modelos | candidato |
+| Worker y host ↔ DB | **supabase-py** | worker: pull datos / push modelos; host: upsert de series, sesiones y blobs | candidato |
 | App host (mínima) | **bleak** (Python) | central BLE, ingesta | decidido (ADR-033) |
 | Mensajes (host y worker) | **protobuf** (librería oficial de Python, código generado desde `mensajes.proto`) | leer y escribir los mensajes del equipo | decidido (ADR-050) |
 | Crudo (escritura) | **pyarrow** (Parquet + zstd) | el host escribe el crudo por tramos | decidido (ADR-055) |
-| UI de control (mínima) | **FastAPI** + página web servida por el mismo proceso de ingesta | elegir paciente, abrir/cerrar sesión, cambiar el modo, ver estado, disparar OTA | decidido (ADR-033) |
+| UI de control (mínima) | **FastAPI** + página web servida por el mismo proceso de ingesta | elegir paciente (alta con tipo de sujeto), orquestar la sesión (provisioning, calibración con poses, verificación, check-in), cambiar el modo, ver estado, disparar OTA | decidido (ADR-033, ADR-043 rev) |
 | App móvil (máxima) | *(a definir)* | ingesta + puente + OTA | a definir |
 | Dashboard | *(a definir: React+Supabase / Streamlit / Plotly Dash)* | visualización clínica | a definir |
 | Migraciones DB | **CLI de Supabase** (proyecto en `src/db/supabase/`, `--workdir src/db`) + **Docker** (base local) | migraciones versionadas, base local reproducible, snapshot `schema.sql`, `db push` desde CI | decidido (ADR-045) |

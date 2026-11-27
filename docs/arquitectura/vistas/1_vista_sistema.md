@@ -68,7 +68,7 @@ flowchart LR
 ## 3. Topología de red
 
 ### 3.1 Plantillas ↔ cintura — WiFi, cintura como Access Point
-La cintura crea su propia red WiFi (SSID propio) y actúa como **Access Point (AP)**; las dos plantillas se conectan como **estaciones (STA)**. Este enlace es **permanente**: no cambia entre mínima y máxima. La cintura es, por diseño, el punto de convergencia de ambos pies → el lugar natural de la fusión bilateral (Vista 3 / maestro §8). **Justificación:** una estrella de un solo salto minimiza complejidad, no depende de infraestructura externa (funciona en cualquier lado) y coloca la fusión donde los datos ya coinciden. [ADR-001]
+La cintura crea su propia red WiFi (SSID propio) y actúa como **Access Point (AP)**; las dos plantillas se conectan como **estaciones (STA)**. Este enlace es **permanente**: no cambia entre mínima y máxima. La cintura es, por diseño, el punto de convergencia de ambos pies → el lugar natural de la fusión bilateral (Vista 3 / maestro §7). **Justificación:** una estrella de un solo salto minimiza complejidad, no depende de infraestructura externa (funciona en cualquier lado) y coloca la fusión donde los datos ya coinciden. [ADR-001]
 
 ### 3.2 Cintura ↔ host — BLE desde la mínima
 La cintura expone un **servidor GATT BLE**; el host (laptop en mínima, celular en máxima) es el **central**. Se adopta BLE **desde la mínima** porque: el firmware BLE de la cintura es **idéntico** mande a laptop o celular (periférico agnóstico al central → se reutiliza al 100 % en la máxima); se enfrenta **temprano** el riesgo central de la máxima (coexistencia WiFi-AP + BLE); y el caudal está **por debajo** de lo que BLE soporta: el pico son las capturas, ~11,7 KB/s con el crudo de las dos plantillas y de la cintura (ADR-048); en edge viajan sólo zancadas, features y scores (~0,5 KB/s, ADR-049) y los snippets ante anomalía; el margen real, con el WiFi compartiendo la radio, se valida en banco. **Restricción de diseño:** dimensionar a las restricciones del celular desde el inicio (MTU BLE ~185 B en iOS, límites de connection-interval). **Beneficio colateral:** el uplink no ocupa el WiFi del host → la laptop conserva internet para empujar a Supabase. [ADR-002]
@@ -153,7 +153,7 @@ La sincronización es crítica: la **simetría inter-miembro** exige relacionar 
 | Adaptación online (clase L) | Según `adaptation_enabled` de la sesión; estado en RAM, se versiona en el check-in [ADR-043 rev] | Ídem |
 | Reentrenamiento | L: cintura · E/H/W: worker (laptop) | L: cintura · E/H/W: worker (nube) |
 | Almacenamiento de crudo | Continuo → host → object storage | Snippet por anomalía → host → storage |
-| Almacenamiento features/scores | Operativa: features del micro → DB (junto al crudo) | Continuo → host → DB |
+| Almacenamiento zancadas/eventos/features/scores | Zancadas y eventos del micro → DB en toda captura; operativa: además features del micro (junto al crudo) | Continuo → host → DB |
 | Feedback vibrotáctil | (opcional) | Cintura decide → motor de la plantilla |
 
 En una línea: **tiempo real y feedback = cintura (o host si el modelo no entra); entrenamiento pesado y análisis offline = worker; el host es puente + almacenamiento** (y, en clase H, motor de inferencia RT). [ADR-013, ADR-011 rev]
