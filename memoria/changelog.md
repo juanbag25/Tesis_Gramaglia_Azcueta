@@ -2,6 +2,25 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-01 — Plan de implementación por etapas, sin fechas
+
+- **Pedido de Juan:** un plan para empezar a implementar. La mínima primero y escalable a la máxima sin reescritura; primero los cimientos para iterar rápido; las pruebas técnicas pendientes donde destraban; y llegar pronto a la captura de datos y al primer modelo. Sin fechas ni plazos, y sin cambiar el diseño.
+- **Nuevo `docs/plan_implementacion.md`:**
+  - criterios del orden y seis carriles de trabajo (firmware, banco, host, base, worker y lo que no es código), con reglas para que los dos autores no se pisen;
+  - diez etapas, de la 0 (comité, protocolo y seguridad de banco) a la 9 (escalera de modelos), cada una con su criterio de "listo". El camino crítico va de los cimientos (build, contratos v1, arnés C↔Python y CI) a la cadena sin hardware, la captura de punta a punta en banco, las compuertas, el piloto y la exploratoria, hasta la evaluación de Mahalanobis;
+  - las pruebas técnicas, ubicadas donde destraban: B1 a B7 en banco, el piloto, `schema.sql` contra una base real, el LDLJ contra el paper, las licencias y #11. **B4** (pairing con passkey desde `bleak`) no estaba en los docs;
+  - las compuertas G1 a G5 y lo que el diseño deja para la máxima.
+- **Decidido con Juan:**
+  - las primeras capturas con personas se hacen con el prototipo de banco (Pico 2 W, MPU-6050 y 2 FSR), y CP-39 se decide en paralelo;
+  - un autor toma firmware y banco, y el otro host, base y worker.
+- **No cambia el diseño:** la plantilla detecta y numera las zancadas en toda captura, y el OTA, la adaptación online, el modo edge, la captura operativa con paridad y el gesto con varios hosts siguen en el plan (etapas 6 a 8).
+- **Cuestiones:** CP-18 suma la pregunta de si las pruebas de desarrollo con los autores necesitan aprobación; CP-39 anota que la exploratoria no espera la placa.
+- **Archivos:**
+  - `docs/plan_implementacion.md` (nuevo);
+  - `docs/cuestiones_pendientes.md`;
+  - `CLAUDE.md` y `README.md` (punteros al plan);
+  - `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-11-27 — Propuesta de placa propia (CP-39) y corrección de la guía de alimentación
 
 - **Pedido de Tobías:** diseñar desde cero la placa de la máxima, con 4 FSR, el motor y una alimentación nueva, lo más chica posible, para fabricarla en China y retirarla allá. Antes de diseñarla, definir qué es lo óptimo según el código para la mínima y la máxima.

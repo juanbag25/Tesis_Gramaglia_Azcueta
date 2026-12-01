@@ -8,7 +8,7 @@
 
 Sistema de **plantillas inteligentes bilaterales** para **detección personalizada de anomalías de marcha en pacientes post-ACV**, con **feedback vibrotáctil en tiempo real** e **inferencia en el borde (edge)**. Proyecto Final de Carrera de Bioingeniería (ITBA, 16.30), al que el repo llama "la tesis".
 
-**Estado actual:** arquitectura **cerrada** en 4 vistas consolidadas; **diseño detallado terminado**. Decisiones en **ADR-000 a 064**; specs de firmware **SPEC-01 a SPEC-11**. El backlog de investigación **#1–#10 está resuelto**; **#11** (footprint/latencia) y **#12** (selección de features) requieren firmware y dataset. El **esquema de la base está diseñado** (`src/db/schema.sql`: Postgres 17 con series particionadas, zancada como entidad, grants explícitos — ADR-044 a 047) y se crea como **migraciones** al implementar la base (ADR-045). Los **contratos de interfaz** entre firmware, host, worker y base también están definidos (ADR-050 a 056). **Firmware, worker y base todavía no existen.** Próximo paso: iniciar `src/`; en paralelo, el protocolo de captura y el trámite con el comité de ética (CP-33, CP-18).
+**Estado actual:** arquitectura **cerrada** en 4 vistas consolidadas; **diseño detallado terminado**. Decisiones en **ADR-000 a 064**; specs de firmware **SPEC-01 a SPEC-11**. El backlog de investigación **#1–#10 está resuelto**; **#11** (footprint/latencia) y **#12** (selección de features) requieren firmware y dataset. El **esquema de la base está diseñado** (`src/db/schema.sql`: Postgres 17 con series particionadas, zancada como entidad, grants explícitos — ADR-044 a 047) y se crea como **migraciones** al implementar la base (ADR-045). Los **contratos de interfaz** entre firmware, host, worker y base también están definidos (ADR-050 a 056). **Firmware, worker y base todavía no existen.** Próximo paso: iniciar `src/` en el orden del **plan de implementación** (`docs/plan_implementacion.md`: etapas 0 a 9, sin fechas); en paralelo, el protocolo de captura y el trámite con el comité de ética (CP-33, CP-18).
 
 ## Orden de lectura recomendado (onboarding)
 
@@ -63,6 +63,7 @@ tesis/
 ├── docs/
 │   ├── objetivos.md
 │   ├── cuestiones_pendientes.md  # registro vivo de cuestiones abiertas (única fuente de verdad)
+│   ├── plan_implementacion.md    # orden de trabajo por etapas, sin fechas: qué va primero y cuándo está listo
 │   ├── Anteproyecto_Tesis.pdf    # anteproyecto oficial (define la tesis)
 │   ├── descripcion_proyecto.md   # HISTÓRICO, previo a la arquitectura: no se actualiza (ante discrepancia, manda la arquitectura)
 │   ├── arquitectura/          # maestro (índice+overview) + vistas/ + stack_tecnologico.md

@@ -11,7 +11,7 @@ Sistema wearable que detecta desviaciones **personalizadas** en la marcha de pac
 - ✅ **Esquema de la base diseñado** — Postgres 17 con **series particionadas** + `pg_partman` (ADR-044), **migraciones versionadas** con la CLI de Supabase y CI (ADR-045), **la zancada como entidad** con FK reales e ingesta idempotente (ADR-046) y **grants explícitos + RLS en todas las tablas** (ADR-047). El diseño está en `src/db/schema.sql`; se crea como migraciones al implementar la base.
 - ✅ **Contratos de interfaz definidos** — mensajes en Protocol Buffers, enlace BLE, protocolo de OTA, formato de los artefactos, catálogo en TOML, crudo en Parquet y traducción de la hora a UTC (ADR-050 a 056; tabla en la Vista 1 §4).
 - 🔄 **Hardware en banco** — 2 FSR conectados (punta + talón); la próxima revisión del PCB suma medial y lateral con mux (ADR-041) y el cargador de corriente limitada. Checklist en `docs/arquitectura/esquema_alimentacion.md` §7. Propuesta de placa propia para la máxima, sin decidir: `docs/arquitectura/placa_v2_propuesta.md` (CP-39).
-- ⏳ **Firmware y worker** — aún no iniciados (`src/firmware/`, `src/host/`, `src/worker/`).
+- ⏳ **Firmware y worker** — aún no iniciados (`src/firmware/`, `src/host/`, `src/worker/`). El orden de trabajo, por etapas y sin fechas, está en `docs/plan_implementacion.md`.
 
 **Cuestiones abiertas (14):** ver `docs/cuestiones_pendientes.md`, que es la **única fuente de verdad** — este archivo no duplica la lista. Ninguna bloquea el diseño. **CP-21** (`pico-tflmicro` en RP2350) es la única que puede voltear una decisión ya tomada. Y hay una fecha límite: la base tiene que **existir como migraciones antes de la primera captura** (ADR-045).
 
@@ -33,6 +33,7 @@ Este repo está pensado para trabajar con **agentes de IA**: `CLAUDE.md` les da 
 | `docs/arquitectura/vistas/2_specs_algoritmos_firmware.md` | **SPEC-01 a SPEC-11**: guías de implementación de cada algoritmo de firmware. |
 | `docs/decisiones/bitacora_decisiones.md` | **Bitácora de ADRs con su índice** — cada elección con opciones, pros/cons y justificación. Es la **única lista de decisiones** del proyecto. |
 | `docs/cuestiones_pendientes.md` | Registro vivo de cuestiones abiertas (única fuente de verdad). |
+| `docs/plan_implementacion.md` | Plan de implementación: el orden de trabajo por etapas, sin fechas, con el criterio de "listo" de cada una. |
 | `docs/investigacion/` | Bibliografía (22 papers), catálogo de features, pinout, informe de alineación y **documentos de fundamento** (ver `00_INDICE.md`). |
 | `docs/marco_teorico/` | Marco teórico (documento de trabajo). |
 | `src/db/` | **Base de datos:** `supabase/` (migraciones y tests, cuando exista la base) + `schema.sql`, el esquema para leer (ADR-045). |
