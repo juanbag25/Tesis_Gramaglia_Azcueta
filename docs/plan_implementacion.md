@@ -1,6 +1,6 @@
 # Plan de implementación
 
-> **Qué es.** El orden de trabajo para pasar del diseño cerrado (ADR-000 a 064, SPEC-01 a 11) al sistema andando, empezando por la mínima. Sirve para saber qué se hace primero, qué se puede hacer en paralelo y cuándo está "listo" cada paso, y para repartir el trabajo entre Juan y Tobías por componente.
+> **Qué es.** El orden de trabajo para pasar del diseño cerrado (ADR-000 a 064, SPEC-01 a 11) al sistema andando, empezando por la mínima. Sirve para saber qué se hace primero, qué se puede hacer en paralelo y cuándo está "listo" cada paso, y para ordenar el trabajo por componente.
 >
 > **Qué no es.** No es un cronograma: no tiene fechas ni plazos (`memoria/changelog.md`, 2026-11-08). Tampoco cambia el diseño: ordena lo que ya está decidido. Si al implementar algo hace falta cambiar una decisión, se abre una cuestión (CP), se resuelve con un ADR y el OK de Juan, y recién después se ajusta este plan.
 >
@@ -24,10 +24,10 @@
 | **W** — worker | features off-device, modelos y evaluación | `src/worker/` |
 | **X** — no es código | comité, protocolo, decisiones de hardware | — |
 
-**Reparto:** un autor toma **F + B** y el otro **P + D + W**; quién toma cuál lo acuerdan Juan y Tobías, y el carril X es de los dos. Hay un solo juego de hardware, y la cadena sin hardware (etapa 2) deja avanzar a P, D y W sin él. Cada contrato tiene una punta en cada carril, y CI verifica que las dos coincidan.
+**Reparto:** Juan escribe todo el código, de todos los carriles. Con una sola persona en el código, lo que el mapa muestra en paralelo se intercala, con prioridad para el camino crítico (§1, criterio 4). La cadena sin hardware (etapa 2) sigue sirviendo para iterar sin depender del banco. Cada contrato tiene una punta en el firmware y otra en Python, y CI verifica que las dos coincidan.
 
 **Reglas para no pisarse** (se suman a las de `CLAUDE.md` §2):
-- **Los contratos de `src/firmware/shared/`** —la muestra, `mensajes.proto`, `features.toml`, el `.gatt` y el sobre de los artefactos— son de los dos. Los cambia una sola persona a la vez, avisando antes, y los tests de CI (ida y vuelta, tabla generada, golden vectors) detectan si una punta quedó atrás.
+- **Los contratos de `src/firmware/shared/`** —la muestra, `mensajes.proto`, `features.toml`, el `.gatt` y el sobre de los artefactos— tienen una punta en C y otra en Python. Los cambia una sola sesión de trabajo a la vez, y los tests de CI (ida y vuelta, tabla generada, golden vectors) detectan si una punta quedó atrás.
 - **El código generado no se edita:** lo regenera CI, que falla si no coincide (ADR-050, ADR-054).
 - **Cada feature se implementa dos veces,** en C (carril F) y en Python (carril W), y se reconcilian con golden vectors (ADR-021). Primero se escribe la de Python, que fija los vectores: la exploración es *Python-first* (ADR-021, ADR-005 rev c).
 - **Migraciones:** las reglas de ADR-045 y de `CLAUDE.md` §4.

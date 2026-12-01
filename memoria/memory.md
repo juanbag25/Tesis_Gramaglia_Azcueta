@@ -11,7 +11,7 @@ Proyecto Final de Carrera de Bioingeniería (ITBA, 16.30), "la tesis". Sistema d
 ## Estado (2026-12-01)
 - **Plan de implementación (2026-12-01, OK de Juan): `docs/plan_implementacion.md`, sin fechas.**
   - Diez etapas (0 a 9), cada una con su criterio de "listo"; las pruebas de banco (B1 a B7) y las compuertas (G1 a G5) van donde destraban. Ordena el trabajo, no cambia el diseño.
-  - **Decidido con Juan:** las primeras capturas con personas se hacen con el prototipo de banco (Pico 2 W, MPU-6050 y 2 FSR), y CP-39 se decide en paralelo. Un autor toma firmware y banco; el otro, host, base y worker (quién toma cuál lo acuerdan Juan y Tobías).
+  - **Decidido con Juan:** las primeras capturas con personas se hacen con el prototipo de banco (Pico 2 W, MPU-6050 y 2 FSR), y CP-39 se decide en paralelo. **Juan escribe todo el código**, de todos los carriles.
   - **Se empieza por** la etapa 0 (trámite del comité, borrador del protocolo, seguridad de banco) y la 1 (build, contratos v1, arnés C↔Python y CI). Al cerrar una etapa se marca en el plan y se anota en el changelog.
 - **Propuesta de placa propia (2026-11-27, Tobías) — CP-39, sin decidir.**
   - Es la placa de la máxima, fabricada y armada en China (JLCPCB, con entrega dentro de China), con el mismo micro y la misma radio que el Pico 2 W.

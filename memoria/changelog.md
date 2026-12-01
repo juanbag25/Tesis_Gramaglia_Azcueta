@@ -2,6 +2,15 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-01 — El código lo escribe Juan
+
+- **Decisión de Juan:** escribe todo el código, de todos los carriles. Reemplaza el reparto de la entrada siguiente, que ponía a un autor en firmware y banco y al otro en host, base y worker.
+- **`docs/plan_implementacion.md`:**
+  - §2 dice ahora ese reparto. Lo que el mapa muestra en paralelo se intercala, con prioridad para el camino crítico.
+  - Los contratos de `shared/` los cambia una sola sesión de trabajo a la vez.
+  - El encabezado ya no habla de repartir el trabajo entre los dos.
+- **Archivos:** `docs/plan_implementacion.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-12-01 — Plan de implementación por etapas, sin fechas
 
 - **Pedido de Juan:** un plan para empezar a implementar. La mínima primero y escalable a la máxima sin reescritura; primero los cimientos para iterar rápido; las pruebas técnicas pendientes donde destraban; y llegar pronto a la captura de datos y al primer modelo. Sin fechas ni plazos, y sin cambiar el diseño.
