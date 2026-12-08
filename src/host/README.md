@@ -17,4 +17,13 @@ Cliente que se conecta a la cintura por **BLE** y actúa de puente hacia la pers
 - Guardar el canal de estado en `device_status` (ADR-059) y el registro de la sincronización con el crudo (ADR-061); cerrar las sesiones sucias (`unclean`, ADR-049).
 - Runtime de inferencia espejo para los modelos de clase H (ADR-011 rev).
 
-> **Pendiente:** definir stack de la app móvil para la máxima; esqueleto del cliente `bleak` para la mínima.
+## Entorno
+
+Python 3.13 con **uv** y lockfile propio (`uv.lock`), **sin TensorFlow** (plan de implementación, etapa 1). Los contratos con el equipo —la muestra, los mensajes, la fragmentación de BLE, los UUID y el catálogo— vienen del paquete `contratos` (`src/firmware/shared/python`), instalado editable.
+
+```
+uv sync --project src/host
+uv run --project src/host pytest src/host
+```
+
+> **Pendiente:** definir stack de la app móvil para la máxima; esqueleto del cliente `bleak` para la mínima (etapa 2).

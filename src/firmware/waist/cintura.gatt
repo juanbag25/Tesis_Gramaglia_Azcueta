@@ -1,0 +1,38 @@
+// Tabla GATT de la cintura (ADR-051): el contrato del enlace BLE con el host.
+//
+// La compila compile_gatt de BTstack desde CMake (pico_btstack_make_gatt_header) y
+// tools/generar.py publica sus UUID para el host en contratos/ble_uuids.py: los nombres salen
+// del comentario "// <nombre>:" que precede a cada característica del servicio propio.
+//
+// Servicio propio, con una característica por canal. Exige enlace cifrado y autenticado: el
+// pairing con passkey de ADR-028 (ADR-051, punto 5). La suscripción a las notificaciones hereda
+// esa exigencia. Batería e información del dispositivo se leen sin pairing.
+// Todo envío lleva la cabecera de fragmentación de shared/ble/fragmentos.h.
+
+PRIMARY_SERVICE, GAP_SERVICE
+CHARACTERISTIC, GAP_DEVICE_NAME, READ, "Marcha Cintura"
+
+PRIMARY_SERVICE, GATT_SERVICE
+CHARACTERISTIC, GATT_DATABASE_HASH, READ,
+
+#import <battery_service.gatt>
+
+#import <device_information_service.gatt>
+
+// marcha: servicio propio
+PRIMARY_SERVICE, 7d990001-0ff9-44fa-b80e-a3cf82c811bf
+
+// stream: muestras de 39 B, de a 4 por notificación (cintura -> host)
+CHARACTERISTIC, 7d990002-0ff9-44fa-b80e-a3cf82c811bf, NOTIFY | DYNAMIC | AUTHENTICATION_REQUIRED | ENCRYPTION_KEY_SIZE_16,
+
+// zancadas: MensajeZancadas (cintura -> host)
+CHARACTERISTIC, 7d990003-0ff9-44fa-b80e-a3cf82c811bf, NOTIFY | DYNAMIC | AUTHENTICATION_REQUIRED | ENCRYPTION_KEY_SIZE_16,
+
+// estado: MensajeEstado cada 1-2 s, más lectura a demanda (cintura -> host)
+CHARACTERISTIC, 7d990004-0ff9-44fa-b80e-a3cf82c811bf, READ | NOTIFY | DYNAMIC | AUTHENTICATION_REQUIRED | ENCRYPTION_KEY_SIZE_16,
+
+// control: Comando por escritura con respuesta; Respuesta por notificación
+CHARACTERISTIC, 7d990005-0ff9-44fa-b80e-a3cf82c811bf, WRITE | NOTIFY | DYNAMIC | AUTHENTICATION_REQUIRED | ENCRYPTION_KEY_SIZE_16,
+
+// ota: pedazos por escritura sin respuesta; acuses por notificación (ADR-052)
+CHARACTERISTIC, 7d990006-0ff9-44fa-b80e-a3cf82c811bf, WRITE_WITHOUT_RESPONSE | NOTIFY | DYNAMIC | AUTHENTICATION_REQUIRED | ENCRYPTION_KEY_SIZE_16,

@@ -87,7 +87,7 @@ Principio: **dos canales por enlace**, uno optimizado para latencia y otro para 
 
 **Justificación.** A 100 Hz, perder una muestra ocasional es irrelevante (la próxima llega en 10 ms), mientras que la retransmisión de TCP mete *head-of-line blocking* — picos de latencia en el peor momento del stream. UDP con seq+timestamp detecta y tolera huecos sin frenar el flujo. TCP para control porque pesos/firmware exigen **todos los bytes en orden**. Sobre BLE el mismo principio: **notificaciones** (≈UDP) + **writes con ACK/indicaciones** (≈TCP).
 
-**Formato de paquete de muestra (stream):** `[device_id | seq (uint32) | t_device (uint64, µs) | ax ay az (int16, lin_accel) | gx gy gz (int16) | pitch roll yaw (int16) | fsr1 fsr2 fsr3 fsr4 (uint16)]`. Los FSR van en **cuentas del ADC**, sin curva de fuerza (ADR-058). En las capturas **la cintura también emite muestras** con este mismo formato —los FSR en cero— para grabar el crudo del tronco (ADR-048).
+**Formato de paquete de muestra (stream):** `[device_id | seq (uint32) | t_device (uint64, µs) | ax ay az (int16, lin_accel) | gx gy gz (int16) | pitch roll yaw (int16) | fsr1 fsr2 fsr3 fsr4 (uint16)]`. Los FSR van en **cuentas del ADC**, sin curva de fuerza (ADR-058). **Escalas (ADR-065):** aceleración en 1 mg, giro en 0,1 °/s y ángulos en 0,01°; cada FSR es la **suma** de las 10 lecturas de la decimación (÷10 = cuentas). Little-endian y sin relleno; el detalle está en `src/firmware/shared/muestra/muestra.h`. En las capturas **la cintura también emite muestras** con este mismo formato —los FSR en cero— para grabar el crudo del tronco (ADR-048).
 
 **Qué viaja (ADR-042).** El IMU va **post-AHRS**: aceleración lineal **sin gravedad**, giro calibrado y **orientación**. La orientación tiene que viajar porque, una vez removida la gravedad, **no se puede reconstruir** desde el dato guardado (integrar el giro solo deriva sin la referencia de vertical) — y el bloque F (#26-29) y SPEC-03 la necesitan para el cálculo off-device de la fase exploratoria. Cuesta 6 B/muestra.
 
@@ -101,12 +101,12 @@ Principio: **dos canales por enlace**, uno optimizado para latencia y otro para 
 
 | Contrato | Qué fija | Dónde vive | ADR |
 |---|---|---|---|
-| Muestra | 39 B fijos (arriba); las escalas de cada campo se fijan al implementar el firmware | `shared/` | ADR-042 |
-| Mensajes | Eventos, vectores, scores, snippets, comandos, estado, beacon, hora, OTA; reglas de evolución | `shared/mensajes.proto` → C (nanopb) y Python | ADR-050 |
-| Enlace BLE | Servicio propio: `stream`, `zancadas`, `estado`, `control`, `ota` + batería e información del dispositivo; muestras de a 4 por notificación | `.gatt` de la cintura (BTstack) + UUID para el host | ADR-051 |
+| Muestra | 39 B fijos (arriba), con las escalas de ADR-065 | `shared/muestra/` (C) y `contratos/muestra.py` | ADR-042, ADR-065 |
+| Mensajes | Eventos, vectores, scores, snippets, comandos, estado, beacon, hora, OTA; reglas de evolución | `shared/mensajes/mensajes.proto` → C (nanopb) y Python | ADR-050 |
+| Enlace BLE | Servicio propio: `stream`, `zancadas`, `estado`, `control`, `ota` + batería e información del dispositivo; muestras de a 4 por notificación; cabecera de fragmentación de 3 B | `waist/cintura.gatt` (BTstack) + UUID para el host (`contratos/ble_uuids.py`, generado) | ADR-051, ADR-065 |
 | OTA | Aviso → pedazos → acuses con retoma → SHA-256 → conmutación; firmware sobre el A/B del bootrom | `shared/` + host | ADR-052 |
 | Artefactos | Sobre: cabecera fija + contenido por tipo + huella SHA-256 | escritor en el worker, lector en la cintura | ADR-053 |
-| Catálogo | `features.toml` + tabla de C generada; set activo como lista de ids | `shared/` | ADR-054 |
+| Catálogo | `features.toml` + tabla de C generada; set activo como lista de ids | `shared/catalogo/` | ADR-054 |
 | Crudo | Parquet por sesión, equipo y tramo de minutos | el host escribe, el worker lee | ADR-055 |
 | Hora | `t_device` (cuenta de la cintura) → UTC con una recta por sesión | host + `sessions` | ADR-056 |
 

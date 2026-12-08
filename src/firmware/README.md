@@ -16,9 +16,46 @@ Firmware para los tres micros (Raspberry Pi Pico 2 W, RP2350). **C/C++ con el Pi
 - **E:** infiere en la cintura —AE denso int8 con TFLite Micro + CMSIS-NN; Isolation Forest recorriendo árboles en C—, reentrena el worker y llega por OTA.
 - **H / W:** no corren en el micro (host en tiempo real / worker offline).
 
-## Dependencias previstas
+## Cómo se compila, se graba y se prueba
 
-Pico SDK (lwIP, BTstack, `pico_sha256`), **nanopb**, **CMSIS-DSP**, **TFLite Micro + CMSIS-NN** (`pico-tflmicro`: validar en RP2350 — CP-21), **Fusion** (AHRS). Las versiones se anclan al implementar (`docs/arquitectura/stack_tecnologico.md`).
+Un comando para cada cosa (plan de implementación, etapa 1). Desde la raíz del repo:
+
+```
+uv run src/firmware/tools/instalar_toolchain.py   # una vez: baja lo anclado a ~/.pico-sdk
+uv run src/firmware/tools/fw.py compilar          # plantilla y cintura -> build/banco_pico2w/
+uv run src/firmware/tools/fw.py grabar cintura    # o plantilla, por USB con picotool
+uv run src/firmware/tools/fw.py probar            # el C puro de shared/ y sus tests, en la PC
+```
+
+- **Versiones ancladas:** el SDK, el toolchain y picotool, en el bloque de la extensión de VS Code de `CMakeLists.txt`; CMake y Ninja, en `tools/instalar_toolchain.py`. Hoy: Pico SDK 2.3.1, GCC de ARM 15.2.Rel1, CMake 4.3.4, Ninja 1.13.2 y picotool 2.3.1, el bundle oficial de la extensión para ese SDK. La extensión oficial "Raspberry Pi Pico" de VS Code usa las mismas carpetas (`~/.pico-sdk/<herramienta>/<versión>`), así que se puede usar igual.
+- **Grabar por USB obliga a enchufar el Pico:** con la celda en VSYS, abrir antes el switch (`esquema_alimentacion.md` §5, paso 7). Con una sonda de depuración se graba por SWD y la consola sale por UART, sin el USB.
+- **Tests en la PC:** necesitan un compilador de C (en Windows, GCC de WinLibs: `winget install BrechtSanders.WinLibs.POSIX.UCRT`).
+
+## Estructura
+
+- `CMakeLists.txt` — raíz. Con `MARCHA_PC=ON` compila sólo `shared/` y sus tests, sin el SDK.
+- `boards/` — **capa de drivers por placa** (`placa.h`); hoy `banco_pico2w/`. La lógica no cambia de una placa a otra (CP-39).
+- `shared/` — los **contratos v1** (Vista 1 §4), en C puro:
+  - `muestra/` — la muestra de 39 B, con las escalas de ADR-065;
+  - `ble/` — la cabecera de fragmentación de BLE (ADR-051);
+  - `mensajes/` — `mensajes.proto` y sus límites de nanopb (`mensajes.options`), ADR-050;
+  - `catalogo/` — `features.toml`, ADR-054;
+  - `generado/` — el C generado desde el `.proto` y el TOML. **No se edita a mano:** se regenera con `tools/generar.py`, y CI falla si no coincide;
+  - `terceros/nanopb/` — el runtime de nanopb 0.4.9.3, sin modificar (licencia zlib);
+  - `python/` — el lado Python de los contratos (paquete `contratos`, con su `uv.lock`) y el **generador sintético de marcha**;
+  - `tests/` — los tests de C para la PC, el `eco` para las idas y vueltas con Python y los **golden vectors** (`golden/`, versionados).
+- `tools/` — `instalar_toolchain.py`, `fw.py` y `generar.py`.
+- CI: `.github/workflows/ci.yml` compila los dos firmwares, corre los tests de C y de Python, las idas y vueltas C↔Python y el chequeo del código generado.
+
+Para regenerar el código después de tocar un contrato:
+
+```
+uv run --project src/firmware/shared/python python src/firmware/tools/generar.py
+```
+
+## Dependencias
+
+Del Pico SDK: lwIP, BTstack y `pico_sha256`. Además, **nanopb** (en `shared/terceros/`) y, en sus etapas, **CMSIS-DSP**, **TFLite Micro + CMSIS-NN** (`pico-tflmicro`, validar en RP2350 — CP-21) y **Fusion** (AHRS). Cada una se ancla y se le verifica la licencia al traerla (plan, §5).
 
 ## Notas de hardware
 
@@ -26,4 +63,4 @@ Pico SDK (lwIP, BTstack, `pico_sha256`), **nanopb**, **CMSIS-DSP**, **TFLite Mic
 - Coexistencia WiFi-AP + BLE en el CYW43439 (un solo radio): validar temprano.
 - Antes de sellar una plantilla el OTA tiene que estar probado: al cerrarla se pierde el acceso al BOOTSEL.
 
-> **Contratos definidos** (ADR-050 a 056; tabla en la Vista 1 §4): mensajes, tabla GATT, protocolo OTA, sobre de los artefactos, catálogo y base de tiempo (`t_device` = cuenta de la cintura). **Pendiente:** inicializar el proyecto CMake del Pico SDK con los esqueletos de `insole/`, `waist/` y `shared/`, y verificar en el datasheet del RP2350 el arranque "a prueba" del bootrom antes de implementar el OTA de firmware.
+> **Contratos definidos** (ADR-050 a 056; tabla en la Vista 1 §4): mensajes, tabla GATT, protocolo OTA, sobre de los artefactos, catálogo y base de tiempo (`t_device` = cuenta de la cintura). **Hecho (etapa 1):** el proyecto CMake con los esqueletos de `insole/` y `waist/`, la capa de drivers y los contratos v1 con su arnés C↔Python. **Pendiente:** la adquisición, la radio y SPEC-11 (etapa 4), y verificar en el datasheet del RP2350 el arranque "a prueba" del bootrom antes de implementar el OTA de firmware (B1).

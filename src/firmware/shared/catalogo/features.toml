@@ -1,0 +1,598 @@
+# Catálogo de features (ADR-021, ADR-054): la ficha de cada una de las 47, no la fórmula.
+#
+# Fuente única de la ficha. La definición canónica está en la Vista 3 (Parte A); la matemática se
+# implementa dos veces, en C y en Python, y se reconcilia con golden vectors (ADR-021).
+# Lo leen el worker y el host con tomllib (contratos/catalogo.py) y el firmware con la tabla de C
+# que genera tools/generar.py (shared/generado/catalogo_features.*), que no se edita a mano.
+#
+# Campos de cada [[feature]]:
+#   id, nombre, bloque (A-I), scope (foot | bilateral | trunk) y fase (estrategia progresiva, 1-4;
+#     sin fase = diferida);
+#   calculo      qué operación, resumida de la Vista 3;
+#   entradas     señales del crudo: fsr, fsr_ml, lin_accel, giro, orientacion, imu_cintura;
+#   requisitos   eventos y módulos de cómputo: IC, TO, MS, zupt, buffer_zancadas, fft, coords_fsr,
+#                umbral_fsr;
+#   depende_de   otras features del catálogo;
+#   instancias   cómo se instancia, si da más de un valor: fsr_x_subfase (ADR-038), region, banda,
+#                eje, feature_por_pie;
+#   unidad       las de fuerza van en cuentas del ADC (ADR-058): la suma de la muestra dividida por 10;
+#   params       parámetros que fija la Vista 3;
+#   tolerancia   de paridad C<->Python: se fija con el test de cada feature (etapa 7 del plan).
+#
+# Los sets activos van al final: cada uno es la lista de ids que viaja en provision() (ADR-054).
+
+formato = 1
+
+# --- Bloque A: espacio-temporales ---------------------------------------------------------------
+
+[[feature]]
+id = 1
+nombre = "stride_time"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "Δt entre IC consecutivos del mismo pie"
+entradas = []
+requisitos = ["IC"]
+unidad = "s"
+
+[[feature]]
+id = 2
+nombre = "stance_time"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "Δt IC→TO"
+entradas = []
+requisitos = ["IC", "TO"]
+unidad = "s"
+
+[[feature]]
+id = 3
+nombre = "swing_time"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "Δt TO→IC"
+entradas = []
+requisitos = ["IC", "TO"]
+unidad = "s"
+
+[[feature]]
+id = 4
+nombre = "double_support"
+bloque = "A"
+scope = "bilateral"
+fase = 1
+calculo = "solapamiento de [IC,TO] de ambos pies, alineados por la sincronización"
+entradas = []
+requisitos = ["IC", "TO"]
+unidad = "s"
+
+[[feature]]
+id = 5
+nombre = "cadence"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "60/stride_time"
+entradas = []
+requisitos = ["IC"]
+depende_de = [1]
+unidad = "1/min"
+
+[[feature]]
+id = 6
+nombre = "stride_length"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "integración doble de la aceleración lineal + ZUPT (reset en stance), SPEC-03"
+entradas = ["lin_accel", "orientacion"]
+requisitos = ["IC", "TO", "zupt"]
+unidad = "m"
+
+[[feature]]
+id = 7
+nombre = "stride_speed"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "stride_length / stride_time"
+entradas = []
+requisitos = []
+depende_de = [6, 1]
+unidad = "m/s"
+
+[[feature]]
+id = 39
+nombre = "single_support_time"
+bloque = "A"
+scope = "bilateral"
+fase = 1
+calculo = "Δt en que sólo un pie contacta (= swing time contralateral)"
+entradas = []
+requisitos = ["IC", "TO"]
+unidad = "s"
+
+[[feature]]
+id = 43
+nombre = "push_off_time_ratio"
+bloque = "A"
+scope = "foot"
+fase = 1
+calculo = "(t_TO − t_MS)/(t_TO − t_IC): fracción del apoyo dedicada a la propulsión"
+entradas = []
+requisitos = ["IC", "TO", "MS"]
+unidad = "adimensional"
+
+# --- Bloque B: variabilidad ----------------------------------------------------------------------
+
+[[feature]]
+id = 8
+nombre = "cov_stride_time"
+bloque = "B"
+scope = "foot"
+fase = 1
+calculo = "std/mean sobre una ventana de zancadas"
+entradas = []
+requisitos = ["buffer_zancadas"]
+depende_de = [1]
+unidad = "adimensional"
+params = { ventana_zancadas_min = 10 }
+
+[[feature]]
+id = 9
+nombre = "cov_stance_time"
+bloque = "B"
+scope = "foot"
+fase = 1
+calculo = "std/mean sobre una ventana de zancadas"
+entradas = []
+requisitos = ["buffer_zancadas"]
+depende_de = [2]
+unidad = "adimensional"
+params = { ventana_zancadas_min = 10 }
+
+[[feature]]
+id = 10
+nombre = "cov_swing_time"
+bloque = "B"
+scope = "foot"
+fase = 1
+calculo = "std/mean sobre una ventana de zancadas"
+entradas = []
+requisitos = ["buffer_zancadas"]
+depende_de = [3]
+unidad = "adimensional"
+params = { ventana_zancadas_min = 10 }
+
+[[feature]]
+id = 11
+nombre = "cov_cadence"
+bloque = "B"
+scope = "foot"
+fase = 1
+calculo = "std/mean sobre una ventana de zancadas"
+entradas = []
+requisitos = ["buffer_zancadas"]
+depende_de = [5]
+unidad = "adimensional"
+params = { ventana_zancadas_min = 10 }
+
+# --- Bloque C: fuerza / FSR (en cuentas, ADR-058) ------------------------------------------------
+
+[[feature]]
+id = 12
+nombre = "peak_force"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "máximo de la fuerza, por FSR y por sub-fase del apoyo"
+entradas = ["fsr"]
+requisitos = ["IC", "TO", "MS"]
+instancias = "fsr_x_subfase"
+unidad = "cuentas"
+
+[[feature]]
+id = 13
+nombre = "mean_pressure"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "media de la fuerza, por FSR y por sub-fase del apoyo"
+entradas = ["fsr"]
+requisitos = ["IC", "TO", "MS"]
+instancias = "fsr_x_subfase"
+unidad = "cuentas"
+
+[[feature]]
+id = 14
+nombre = "pressure_time_integral"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "∫F dt, por FSR y por sub-fase del apoyo"
+entradas = ["fsr"]
+requisitos = ["IC", "TO", "MS"]
+instancias = "fsr_x_subfase"
+unidad = "cuentas·s"
+
+[[feature]]
+id = 15
+nombre = "contact_time"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "tiempo sobre umbral, por región"
+entradas = ["fsr"]
+requisitos = ["umbral_fsr"]
+instancias = "region"
+unidad = "s"
+
+[[feature]]
+id = 16
+nombre = "loading_rate"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "pendiente máxima de la curva de fuerza, en la sub-fase de carga [IC,MS] (ADR-038)"
+entradas = ["fsr"]
+requisitos = ["IC", "MS"]
+unidad = "cuentas/s"
+
+[[feature]]
+id = 17
+nombre = "time_to_peak"
+bloque = "C"
+scope = "foot"
+fase = 2
+calculo = "Δt IC→peak force"
+entradas = ["fsr"]
+requisitos = ["IC"]
+unidad = "s"
+
+# --- Bloque D: simetría / ratio ------------------------------------------------------------------
+
+[[feature]]
+id = 18
+nombre = "ratio_ml_peak_force"
+bloque = "D"
+scope = "foot"
+fase = 2
+calculo = "FSR medial vs lateral del mismo pie"
+entradas = ["fsr_ml"]
+requisitos = []
+unidad = "adimensional"
+
+[[feature]]
+id = 19
+nombre = "pressure_progression_ratio"
+bloque = "D"
+scope = "foot"
+fase = 2
+calculo = "distribución antero/posterior (espacial: qué sensor carga)"
+entradas = ["fsr"]
+requisitos = []
+unidad = "adimensional"
+
+[[feature]]
+id = 44
+nombre = "propulsive_impulse_ratio"
+bloque = "D"
+scope = "foot"
+fase = 2
+calculo = "PTI[MS,TO] / PTI[IC,TO] sobre F_total (temporal: cuándo carga)"
+entradas = ["fsr"]
+requisitos = ["IC", "TO", "MS"]
+unidad = "adimensional"
+
+[[feature]]
+id = 20
+nombre = "symmetry_index"
+bloque = "D"
+scope = "bilateral"
+fase = 2
+calculo = "|X_L−X_R| / (0.5·(X_L+X_R)) sobre una feature por pie"
+entradas = []
+requisitos = []
+instancias = "feature_por_pie"
+unidad = "adimensional"
+
+[[feature]]
+id = 21
+nombre = "force_symmetry_index_consecutivo"
+bloque = "D"
+scope = "foot"
+fase = 2
+calculo = "zancada actual vs anterior del mismo pie"
+entradas = ["fsr"]
+requisitos = ["buffer_zancadas"]
+unidad = "adimensional"
+
+[[feature]]
+id = 40
+nombre = "symmetry_angle"
+bloque = "D"
+scope = "bilateral"
+fase = 2
+calculo = "(45°−arctan(X_L/X_R))/90°·100 sobre una feature por pie; acotada en [−100, 100]"
+entradas = []
+requisitos = []
+instancias = "feature_por_pie"
+unidad = "%"
+
+# --- Bloque E: COP medio-lateral 1D (necesita FSR medial-lateral, ADR-023) -----------------------
+
+[[feature]]
+id = 22
+nombre = "cop_ml"
+bloque = "E"
+scope = "foot"
+fase = 3
+calculo = "Σ(Fᵢ·xᵢ)/Σ(Fᵢ)"
+entradas = ["fsr_ml"]
+requisitos = ["coords_fsr"]
+unidad = "mm"
+
+[[feature]]
+id = 23
+nombre = "cop_ml_range"
+bloque = "E"
+scope = "foot"
+fase = 3
+calculo = "max−min de COP_ML en la zancada"
+entradas = ["fsr_ml"]
+requisitos = ["coords_fsr"]
+depende_de = [22]
+unidad = "mm"
+
+[[feature]]
+id = 24
+nombre = "cop_ml_velocity"
+bloque = "E"
+scope = "foot"
+fase = 3
+calculo = "d/dt de COP_ML"
+entradas = ["fsr_ml"]
+requisitos = ["coords_fsr"]
+depende_de = [22]
+unidad = "mm/s"
+
+[[feature]]
+id = 25
+nombre = "cop_ml_velocity_zero_crossings"
+bloque = "E"
+scope = "foot"
+fase = 3
+calculo = "conteo de cruces por cero de COP_ML velocity"
+entradas = ["fsr_ml"]
+requisitos = ["coords_fsr"]
+depende_de = [24]
+unidad = "conteo"
+
+[[feature]]
+id = 42
+nombre = "mean_peak_sway_density"
+bloque = "E"
+scope = "foot"
+fase = 3
+calculo = "muestras consecutivas del COP dentro de una ventana estrecha"
+entradas = ["fsr_ml"]
+requisitos = ["coords_fsr"]
+depende_de = [22]
+unidad = "muestras"
+params = { ventana_mm = 3.0 }
+
+# --- Bloque F: IMU cinemáticos -------------------------------------------------------------------
+
+[[feature]]
+id = 26
+nombre = "rom_pitch"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "max−min de pitch en la zancada"
+entradas = ["orientacion"]
+requisitos = ["IC"]
+unidad = "°"
+
+[[feature]]
+id = 27
+nombre = "rom_roll"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "max−min de roll en la zancada (inversión/eversión)"
+entradas = ["orientacion"]
+requisitos = ["IC"]
+unidad = "°"
+
+[[feature]]
+id = 28
+nombre = "foot_pitch_ic"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "pitch en el instante IC"
+entradas = ["orientacion"]
+requisitos = ["IC"]
+unidad = "°"
+
+[[feature]]
+id = 29
+nombre = "foot_pitch_to"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "pitch en el instante TO"
+entradas = ["orientacion"]
+requisitos = ["TO"]
+unidad = "°"
+
+[[feature]]
+id = 30
+nombre = "peak_vertical_accel_to"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "máximo de la aceleración vertical cerca de TO"
+entradas = ["lin_accel"]
+requisitos = ["TO"]
+unidad = "m/s²"
+
+[[feature]]
+id = 31
+nombre = "mean_angular_velocity_swing"
+bloque = "F"
+scope = "foot"
+fase = 3
+calculo = "media de |ω| en la fase swing"
+entradas = ["giro"]
+requisitos = ["IC", "TO"]
+unidad = "°/s"
+
+# --- Bloque G: smoothness / LDLJ (sólo en swing) -------------------------------------------------
+
+[[feature]]
+id = 32
+nombre = "ldlj_accel_ap"
+bloque = "G"
+scope = "foot"
+fase = 3
+calculo = "LDLJ de la aceleración AP en swing (Vista 3: falta cotejar con la Ec. 16 del paper)"
+entradas = ["lin_accel"]
+requisitos = ["IC", "TO"]
+unidad = "adimensional"
+
+[[feature]]
+id = 33
+nombre = "ldlj_accel_ml"
+bloque = "G"
+scope = "foot"
+fase = 3
+calculo = "LDLJ de la aceleración ML en swing (ídem #32)"
+entradas = ["lin_accel"]
+requisitos = ["IC", "TO"]
+unidad = "adimensional"
+
+[[feature]]
+id = 34
+nombre = "ldlj_velocidad_angular"
+bloque = "G"
+scope = "foot"
+fase = 3
+calculo = "LDLJ-V de la velocidad angular en swing (Vista 3: falta cotejar con las Ec. 2 y 15 del paper)"
+entradas = ["giro"]
+requisitos = ["IC", "TO"]
+unidad = "adimensional"
+
+# --- Bloque H: frecuencia / entropía -------------------------------------------------------------
+
+[[feature]]
+id = 35
+nombre = "spectral_entropy"
+bloque = "H"
+scope = "foot"
+fase = 4
+calculo = "entropía del espectro de una ventana de aceleración"
+entradas = ["lin_accel"]
+requisitos = ["fft"]
+unidad = "adimensional"
+
+[[feature]]
+id = 36
+nombre = "sample_entropy"
+bloque = "H"
+scope = "foot"
+fase = 4
+calculo = "SampEn de ω sobre una ventana (costo O(n²))"
+entradas = ["giro"]
+requisitos = []
+unidad = "adimensional"
+
+[[feature]]
+id = 37
+nombre = "dominant_frequency"
+bloque = "H"
+scope = "foot"
+fase = 4
+calculo = "pico del espectro"
+entradas = ["lin_accel"]
+requisitos = ["fft"]
+unidad = "Hz"
+
+[[feature]]
+id = 38
+nombre = "power_en_bandas"
+bloque = "H"
+scope = "foot"
+fase = 4
+calculo = "energía en <0,5 / 0,5-2 / >2 Hz"
+entradas = ["lin_accel"]
+requisitos = ["fft"]
+instancias = "banda"
+unidad = "(m/s²)²"
+params = { bordes_hz = [0.5, 2.0] }
+
+[[feature]]
+id = 41
+nombre = "avg_zero_crossings_accel"
+bloque = "H"
+scope = "foot"
+fase = 4
+calculo = "conteo medio de cruces por cero de la aceleración en la ventana"
+entradas = ["lin_accel"]
+requisitos = []
+unidad = "conteo"
+
+# --- Bloque I: tronco, IMU de la cintura (diferido por alcance, ADR-040; SPEC-10) ----------------
+
+[[feature]]
+id = 45
+nombre = "ihr_ml"
+bloque = "I"
+scope = "trunk"
+calculo = "Improved Harmonic Ratio ML: Σ P(intrínsecos) / Σ P(intrínsecos + extrínsecos), por zancada"
+entradas = ["imu_cintura"]
+requisitos = ["IC", "fft"]
+unidad = "adimensional"
+
+[[feature]]
+id = 46
+nombre = "rms_accel_tronco"
+bloque = "I"
+scope = "trunk"
+calculo = "RMS por eje sobre la zancada"
+entradas = ["imu_cintura"]
+requisitos = ["IC"]
+instancias = "eje"
+unidad = "m/s²"
+
+[[feature]]
+id = 47
+nombre = "ldlj_tronco"
+bloque = "I"
+scope = "trunk"
+calculo = "LDLJ de la aceleración del tronco sobre la zancada completa"
+entradas = ["imu_cintura"]
+requisitos = ["IC"]
+unidad = "adimensional"
+
+# --- Sets activos --------------------------------------------------------------------------------
+
+# Perfil 2-FSR (punta y talón, ADR-023), con el bloque I apagado (ADR-040). Apagadas:
+#   por hardware: #18 y el bloque E (#22-25, #42), que necesitan FSR medial y lateral;
+#   por alcance:  el bloque I (#45-47), hasta tomar las decisiones de SPEC-10.
+[[set]]
+feature_set_version = 1
+nombre = "2fsr"
+ids = [
+  1, 2, 3, 4, 5, 6, 7, 39, 43,      # A
+  8, 9, 10, 11,                     # B
+  12, 13, 14, 15, 16, 17,           # C
+  19, 20, 21, 40, 44,               # D
+  26, 27, 28, 29, 30, 31,           # F
+  32, 33, 34,                       # G
+  35, 36, 37, 38, 41,               # H
+]

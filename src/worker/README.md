@@ -20,8 +20,14 @@ Worker de cómputo que entrena y reentrena los modelos de **clase E, H y W**. Lo
 - Todo modelo se **respalda en la base** (registry + artefacto): la DB manda.
 - Corre con `service_role`, que saltea la RLS por diseño y nunca va en un cliente (ADR-032, ADR-047).
 
-## Dependencias previstas
+## Entorno
 
-numpy, scipy, pandas, **scikit-learn**, **TensorFlow/Keras** + conversor TFLite/LiteRT, **supabase-py**, **pyarrow** (crudo en Parquet por tramos — ADR-055). Las versiones se anclan al implementar.
+Python 3.13 con **uv** y lockfile propio (`uv.lock`): numpy, scipy, pandas, **scikit-learn** y **pyarrow** (crudo en Parquet por tramos — ADR-055), más el paquete `contratos` (`src/firmware/shared/python`, editable). **TensorFlow/Keras** y **LiteRT** van en el grupo opcional `ml`: quedan anclados en el lockfile (hoy TensorFlow 2.22.0 y LiteRT 2.4.1, con ruedas para Python 3.13 en Windows y Linux) pero no se instalan hasta la etapa 9. **supabase-py** entra con la etapa 2.
 
-> **Contratos definidos:** el formato de los artefactos es el sobre de ADR-053 (escritor en el worker, lector en C, test de paridad en CI) y el crudo se lee por tramos con la recta de hora de la sesión (ADR-055/056). **Pendiente:** el esqueleto del worker.
+```
+uv sync --project src/worker               # sin TensorFlow
+uv sync --project src/worker --extra ml    # con TensorFlow y LiteRT
+uv run --project src/worker pytest src/worker
+```
+
+> **Contratos definidos:** el formato de los artefactos es el sobre de ADR-053 (escritor en el worker, lector en C, test de paridad en CI) y el crudo se lee por tramos con la recta de hora de la sesión (ADR-055/056). **Pendiente:** el esqueleto del worker (la lectura del crudo es la etapa 2; las features en Python, la 6).

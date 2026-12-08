@@ -1,0 +1,35 @@
+[project]
+name = "marcha-host"
+version = "0.1.0"
+description = "Host de la mínima: ingesta por BLE, buffer local, UI de control y escritura a la base (ADR-033)."
+requires-python = ">=3.13,<3.14"
+# Sin TensorFlow (plan de implementación, etapa 1): el host no entrena.
+dependencies = [
+    "marcha-contratos",
+    "bleak>=3.1",
+    "fastapi>=0.165",
+    "uvicorn>=0.55",
+    "pyarrow>=26",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+]
+
+[tool.uv.sources]
+marcha-contratos = { path = "../firmware/shared/python", editable = true }
+
+[build-system]
+requires = ["uv_build>=0.13.11,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.11"
+
+[tool.uv.build-backend]
+module-name = "host"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

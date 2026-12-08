@@ -1,0 +1,32 @@
+[project]
+name = "marcha-contratos"
+version = "0.1.0"
+description = "Lado Python de los contratos de src/firmware/shared/ (Vista 1 §4; ADR-050 a 056) y generador sintético de marcha."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "numpy>=2.5",
+    "protobuf>=7.35,<8",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    # Generadores de tools/generar.py. nanopb tiene que coincidir con el runtime C de
+    # shared/terceros/nanopb; grpcio-tools trae el protoc con el que se genera mensajes_pb2.py.
+    "nanopb==0.4.9.3",
+    "grpcio-tools>=1.86,<1.87",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.11,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.11"
+
+[tool.uv.build-backend]
+module-name = "contratos"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

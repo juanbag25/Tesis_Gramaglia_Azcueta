@@ -2,6 +2,32 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-01 — Etapa 1 del plan: build, contratos v1, arnés C↔Python y CI
+
+- **Pedido:** arrancar la etapa 1 de `docs/plan_implementacion.md`. Antes, Juan aprobó la propuesta de herramientas y las escalas de la muestra, presentadas con opciones, pros y contras.
+- **Herramientas de la computadora de Juan (parte de la etapa 0):**
+  - uv 0.13.11, Python 3.13.17 de python.org y GCC 16.2 de WinLibs, por winget; la extensión oficial "Raspberry Pi Pico" de VS Code;
+  - en `~/.pico-sdk`: el Pico SDK 2.3.1, GCC de ARM 15.2.Rel1, CMake 4.3.4, Ninja 1.13.2, picotool 2.3.1 y pioasm. Es el bundle oficial de la extensión para el SDK 2.3.1, bajado con `tools/instalar_toolchain.py`, que verifica el SHA-256 de cada descarga;
+  - se borraron los restos incompletos que había en `~/.pico-sdk` (SDK 2.2.0, GCC 14.2 y CMake 3.31.5);
+  - TensorFlow 2.22.0 (30/11/2026) y LiteRT 2.4.1 tienen ruedas para Python 3.13 en Windows y Linux, verificado en PyPI.
+- **Decidido con Juan — ADR-065:** escalas de la muestra en unidades físicas fijas (1 mg, 0,1 °/s y 0,01°) y los FSR como suma de las 10 lecturas. Registra también los detalles del contrato v1 que fija el código: orden de bytes, códigos de `device_id`, cabecera de BLE de 3 B, largo en varint en TCP, primera zancada = 1 y `feature_set_version` entero.
+- **Código nuevo (`src/firmware/`):**
+  - proyecto CMake con `insole/`, `waist/` y `shared/`; con `MARCHA_PC=ON` compila sólo el C puro para la PC;
+  - capa de drivers por placa en `boards/` (hoy `banco_pico2w/`);
+  - `tools/`: `instalar_toolchain.py`, `fw.py` (compilar, grabar y probar) y `generar.py` (código generado y golden vectors; `--verificar` en CI);
+  - contratos v1 en `shared/`: la muestra de 39 B; la cabecera de fragmentación de BLE; `mensajes.proto` con los mensajes de la captura y sus límites de nanopb; `features.toml` con las 47 fichas y el set 2-FSR (38 activas); el `.gatt` de la cintura con sus UUID para el host;
+  - nanopb 0.4.9.3 copiado sin modificar (licencia zlib, verificada);
+  - arnés: tests de C en la PC, `eco` para las idas y vueltas con Python y el golden vector de la cuantización (la función pura de ejemplo).
+- **Python (uv, un lockfile por componente):**
+  - `contratos` (`src/firmware/shared/python`): la muestra, BLE, el marco de TCP, el catálogo, `mensajes_pb2` generado y el **generador sintético de marcha** (IC, TO y MS conocidos; asimetría, `no_crossover`, pausas y pérdidas);
+  - `host`, sin TensorFlow;
+  - `worker`, con TensorFlow y LiteRT en el grupo opcional `ml`.
+- **CI:** `.github/workflows/ci.yml` compila los dos firmwares, corre los tests de C y de Python, las idas y vueltas C↔Python y el chequeo del código generado.
+- **Verificado en Windows:** compilan los dos firmwares; pasan 5 tests de C y 42 de Python (38 de `contratos`, 2 del host y 2 del worker); el código generado coincide con sus fuentes.
+- **Cuestión nueva:** CP-40 (cómo sabe una plantilla si es la izquierda o la derecha).
+- **Docs:** Vista 1 §4 (escalas y ubicación de cada contrato), Vista 2 §1 (capa de drivers y golden vectors), `stack_tecnologico.md` (herramientas y dónde se anclan), `.gitignore` (excepción para los golden vectors) y los README de `src/firmware`, `src/host` y `src/worker`.
+- **Aprendizaje:** la app de Claude es un paquete de Windows, y lo que sus comandos escriben bajo `AppData` (Roaming y Local) queda en una copia privada de la app, invisible para VS Code y para la terminal de Juan. Por eso el Python de uv se reemplazó por el de python.org instalado con winget, y uv corre con `UV_LINK_MODE=copy`. Detalle en `memoria/memory.md`.
+
 ## 2026-12-01 — El código lo escribe Juan
 
 - **Decisión de Juan:** escribe todo el código, de todos los carriles. Reemplaza el reparto de la entrada siguiente, que ponía a un autor en firmware y banco y al otro en host, base y worker.

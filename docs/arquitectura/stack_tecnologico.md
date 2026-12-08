@@ -55,5 +55,21 @@
 | Tests de base | **pgTAP** (`supabase test db`) | aislamiento entre pacientes, grants, RLS en tablas y particiones, integridad, idempotencia | decidido (ADR-045/047) |
 | CI de la base | **GitHub Actions** | base efímera → migraciones → pgTAP → chequeo del snapshot → `db push` desde `master` | decidido (ADR-045) |
 
+## Herramientas de desarrollo y dónde se anclan las versiones
+
+Desde la etapa 1 del plan de implementación (2026-12-01). Cada versión vive en un solo lugar del repo, y CI usa ese mismo lugar; la última columna es la foto del día en que se anclaron.
+
+| Qué | Herramienta | Dónde se ancla | Al 2026-12-01 |
+|---|---|---|---|
+| SDK, toolchain y picotool | Pico SDK, GCC de ARM (`arm-none-eabi`), picotool | bloque de la extensión de VS Code en `src/firmware/CMakeLists.txt` | 2.3.1 · 15.2.Rel1 · 2.3.1 (el bundle oficial de la extensión para el SDK 2.3.1) |
+| Build | CMake, Ninja | `src/firmware/tools/instalar_toolchain.py`, con el SHA-256 de cada descarga | 4.3.4 · 1.13.2 |
+| Instalación del toolchain | extensión oficial "Raspberry Pi Pico" de VS Code, o `instalar_toolchain.py` (CI) | las dos usan `~/.pico-sdk/<herramienta>/<versión>` | — |
+| Tests de C en la computadora | GCC (WinLibs en Windows; el del sistema en Linux) | — | WinLibs 16.2 |
+| Python | CPython | `.python-version` de cada componente | 3.13 (TensorFlow 2.21 y 2.22 y LiteRT 2.4.1 tienen ruedas para 3.13, Windows incluido) |
+| Entornos y lockfiles | **uv** | un `uv.lock` por componente (`contratos`, `host`, `worker`); `required-version` en cada `pyproject.toml`; `UV_VERSION` en CI | 0.13.11 |
+| Generadores de código | nanopb (generador y runtime C), grpcio-tools (protoc para Python) | grupo `dev` de `contratos`; el runtime en `src/firmware/shared/terceros/nanopb/` | 0.4.9.3 · 1.86 |
+| Tests | pytest; CTest para el C | grupos `dev` | pytest 9 |
+| CI | GitHub Actions | `.github/workflows/ci.yml` | — |
+
 ## Vista 1 — Sistema (transversal)
 El transporte (lwIP/BTstack) y la sincronización (código propio de capa de aplicación) se implementan en el firmware (Vista 2). No hay librerías propias de esta vista: los contratos entre programas (ADR-050 a 056) usan las de las filas de arriba —nanopb y protobuf, el `.gatt` de BTstack, pyarrow y `tomllib`—.

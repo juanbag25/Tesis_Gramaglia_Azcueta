@@ -1,0 +1,35 @@
+# Límites de nanopb para mensajes.proto (ADR-050, punto 2): todo campo de largo variable declara
+# su máximo, así cada mensaje tiene tamaño acotado y vive en memoria estática (ADR-025).
+# Python no usa este archivo; los tests de ida y vuelta prueban los mensajes en su tamaño máximo.
+
+# Nombres de C sin el prefijo del enum (PIE_IZQUIERDO en vez de Pie_PIE_IZQUIERDO).
+* long_names:false
+
+# UUID de la base (sesión, paciente, modelo): 16 bytes fijos.
+marcha.ModeloEnFlash.model_id          max_size:16 fixed_length:true
+marcha.ModeloEnFlash.patient_id        max_size:16 fixed_length:true
+marcha.ModeloAProvisionar.model_id     max_size:16 fixed_length:true
+marcha.ModeloAProvisionar.patient_id   max_size:16 fixed_length:true
+marcha.Armar.session_id                max_size:16 fixed_length:true
+marcha.Armar.patient_id                max_size:16 fixed_length:true
+
+# Huella SHA-256 del sobre.
+marcha.ModeloAProvisionar.sha256       max_size:32 fixed_length:true
+
+# Textos (max_size cuenta el terminador nulo).
+marcha.ModeloEnFlash.tipo              max_size:24
+marcha.ModeloAProvisionar.tipo         max_size:24
+marcha.InfoEquipo.hw_uid               max_size:24
+marcha.InfoEquipo.firmware_version     max_size:24
+marcha.InfoEquipo.hw_revision          max_size:24
+marcha.Respuesta.detalle               max_size:64
+
+# Listas.
+marcha.InfoEquipo.modelos              max_count:4
+marcha.InfoEquipos.equipos             max_count:3
+marcha.Provision.modelos               max_count:4
+marcha.SetActivo.ids                   max_count:64
+marcha.RegistroSync.beacons            max_count:32
+marcha.RegistroSync.correcciones       max_count:4
+marcha.ResultadoPoseEquipo.fsr_promedio max_count:4
+marcha.ResultadoCalibracion.equipos    max_count:3

@@ -1,0 +1,43 @@
+[project]
+name = "marcha-worker"
+version = "0.1.0"
+description = "Worker de la tesis: features off-device, modelos y evaluación (Vista 3)."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "marcha-contratos",
+    "numpy>=2.5",
+    "scipy>=1.18",
+    "pandas>=3.1",
+    "pyarrow>=26",
+    "scikit-learn>=1.9",
+]
+
+[project.optional-dependencies]
+# Autoencoders y cuantización int8 (ADR-022): entran en la etapa 9. Quedan anclados en el
+# lockfile, pero no se instalan sin pedirlos: uv sync --extra ml.
+ml = [
+    "tensorflow>=2.21,<2.23",
+    "ai-edge-litert>=2.4,<2.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+]
+
+[tool.uv.sources]
+marcha-contratos = { path = "../firmware/shared/python", editable = true }
+
+[build-system]
+requires = ["uv_build>=0.13.11,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.11"
+
+[tool.uv.build-backend]
+module-name = "worker"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

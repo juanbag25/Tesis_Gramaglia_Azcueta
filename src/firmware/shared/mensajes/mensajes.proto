@@ -1,0 +1,326 @@
+// Mensajes entre programas (ADR-050): cintura <-> plantillas por WiFi y cintura <-> host por BLE.
+//
+// Fuente única. De acá se generan el C (nanopb: shared/generado/mensajes.pb.*) y el Python
+// (contratos/mensajes_pb2.py) con tools/generar.py; el código generado no se edita a mano.
+// Los límites de nanopb (max_size, max_count) están en mensajes.options.
+//
+// La muestra de 100 Hz NO está acá: es el struct fijo de 39 B (shared/muestra/muestra.h).
+//
+// Reglas de evolución (ADR-050, punto 4):
+//   - un número de campo no se cambia ni se reutiliza; si se borra un campo, su número va a `reserved`;
+//   - un campo nuevo es opcional: el lector viejo lo saltea y el nuevo, si no viene, usa el valor por defecto;
+//   - si cambia el significado de un mensaje, es un mensaje nuevo, no el viejo con otro sentido.
+//
+// Un mensaje raíz por canal, con un oneof que dice qué viaja (punto 5):
+//   UDP broadcast, cintura -> plantillas ....... MensajeUdp
+//   TCP, plantilla -> cintura .................. DesdePlantilla
+//   TCP, cintura -> plantilla .................. HaciaPlantilla
+//   BLE `zancadas`, cintura -> host ............ MensajeZancadas
+//   BLE `estado`, cintura -> host .............. MensajeEstado
+//   BLE `control`, host -> cintura ............. Comando
+//   BLE `control`, cintura -> host (notif.) .... Respuesta
+// En TCP cada mensaje va precedido por su largo en varint (el formato "delimited" de protobuf).
+// En UDP y en BLE va un mensaje por paquete; en BLE, con la cabecera de fragmentación de ADR-051
+// (shared/ble/fragmentos.h).
+//
+// Contratos v1 (etapa 1 del plan): los mensajes de la captura. Los vectores de features, los
+// scores, los snippets de crudo, la config de feedback y el OTA se agregan en su etapa, con
+// números de campo nuevos.
+//
+// Tiempos: todo t_device es la cuenta en µs de la cintura (ADR-056), salvo donde dice "local".
+// Identificadores de la base (sesión, paciente, modelo): el UUID en 16 bytes.
+
+syntax = "proto3";
+
+package marcha;
+
+// Los códigos coinciden con el device_id de la muestra.
+enum Equipo {
+  EQUIPO_SIN_DEFINIR = 0;
+  EQUIPO_PLANTILLA_IZQUIERDA = 1;
+  EQUIPO_PLANTILLA_DERECHA = 2;
+  EQUIPO_CINTURA = 3;
+}
+
+enum Pie {
+  PIE_SIN_DEFINIR = 0;
+  PIE_IZQUIERDO = 1;
+  PIE_DERECHO = 2;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Eventos de marcha (SPEC-01, SPEC-02; ADR-038, ADR-046)
+// ---------------------------------------------------------------------------------------------
+
+enum TipoEvento {
+  TIPO_EVENTO_SIN_DEFINIR = 0;
+  EVENTO_IC = 1;  // contacto inicial: abre la zancada stride_seq
+  EVENTO_TO = 2;  // despegue
+  EVENTO_MS = 3;  // mid-stance: cruce de carga retropié -> antepié
+}
+
+// Bits de Evento.banderas. En la base son los textos de gait_events.flags (entre paréntesis).
+enum BanderaEvento {
+  BANDERA_EVENTO_NINGUNA = 0;
+  BANDERA_BAJA_CONFIANZA = 1;  // el IMU no confirmó el cruce de FSR ("baja_confianza")
+  BANDERA_NO_CROSSOVER = 2;    // MS sin cruce de carga: señal de anomalía, no error ("no_crossover")
+}
+
+message Evento {
+  TipoEvento tipo = 1;
+  Pie pie = 2;
+  uint32 stride_seq = 3;  // número de la zancada, por pie, desde arm(); MS y TO llevan el de su IC
+  uint64 t_device = 4;    // instante del evento
+  float confianza = 5;    // de 0 a 1
+  uint32 banderas = 6;    // OR de los bits de BanderaEvento
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estado (Vista 4 §4.2; SPEC-11; tabla device_status de ADR-059)
+// ---------------------------------------------------------------------------------------------
+
+// Cada 1-2 s, por equipo; sigue con la sesión corriendo.
+message ReporteEstado {
+  Equipo equipo = 1;
+  uint64 t_device = 2;
+  uint32 bateria_mv = 3;          // tensión de la celda (VSYS)
+  float temperatura_imu_c = 4;    // sensor de temperatura del IMU
+  uint32 uptime_s = 5;            // una caída delata un reset
+  uint32 paquetes_perdidos = 6;   // acumulado de la sesión, contado con el seq de su stream
+  float error_sync_us = 7;        // error estimado de la sincronización (plantillas)
+}
+
+// Un modelo grabado en la flash (cabecera del sobre de ADR-053).
+message ModeloEnFlash {
+  string tipo = 1;        // el `algo` del registry, p. ej. "mahalanobis"
+  bytes model_id = 2;
+  bytes patient_id = 3;
+  uint32 version = 4;
+}
+
+// Lo que el micro expone al conectar, tras todo reset y ante un cambio de enlace (SPEC-11).
+message InfoEquipo {
+  Equipo equipo = 1;
+  string hw_uid = 2;              // ID único de la placa (devices.hw_uid, ADR-059)
+  string firmware_version = 3;
+  string hw_revision = 4;
+  bool enlazado = 5;              // para las plantillas: conectada a la cintura
+  repeated ModeloEnFlash modelos = 6;
+}
+
+message InfoEquipos {
+  repeated InfoEquipo equipos = 1;
+}
+
+// Indicador en vivo de quietud durante una pose de calibración (SPEC-11; ADR-062).
+message IndicadorQuietud {
+  Equipo equipo = 1;
+  bool quieto = 2;
+}
+
+// Heartbeat de salud del enlace (esquema_alimentacion.md, pendiente B; ADR-049): la cintura lo
+// manda y la plantilla lo devuelve. El timeout es un parámetro de SPEC-11.
+message Latido {
+  uint32 numero = 1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sincronización (ADR-004, ADR-061)
+// ---------------------------------------------------------------------------------------------
+
+message Beacon {
+  uint32 numero = 1;
+  uint64 t_cintura = 2;  // escrito en el último paso antes de entregarlo a lwIP (ADR-061, punto 3)
+}
+
+// Registro de la sincronización: lo manda cada plantilla, en lotes, y el host lo guarda junto al
+// crudo como raw_blobs.kind = 'sync' (ADR-061, punto 1).
+message BeaconRecibido {
+  uint32 numero = 1;
+  uint64 t_cintura = 2;  // la que traía el beacon
+  uint64 t_local = 3;    // cuenta propia de la plantilla al recibirlo
+}
+
+// Corrección que aplica la plantilla desde desde_t_local:
+//   t_cintura = t_local + desfase_us + deriva_ppm * 1e-6 * (t_local - desde_t_local)
+message CorreccionReloj {
+  uint64 desde_t_local = 1;
+  sint64 desfase_us = 2;
+  double deriva_ppm = 3;
+}
+
+message RegistroSync {
+  Equipo equipo = 1;
+  repeated BeaconRecibido beacons = 2;
+  repeated CorreccionReloj correcciones = 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Comandos de SPEC-11 y sus respuestas
+// ---------------------------------------------------------------------------------------------
+
+enum Modo {
+  MODO_SIN_DEFINIR = 0;
+  MODO_EXPLORATORIA = 1;  // sessions.mode = 'exploratory'
+  MODO_OPERATIVA = 2;     // 'operational'
+  MODO_EDGE = 3;          // 'edge'
+}
+
+enum Pose {
+  POSE_SIN_DEFINIR = 0;
+  POSE_SENTADO_PIES_EN_EL_AIRE = 1;  // seated_feet_up: cero de cada FSR y bias del giro
+  POSE_PARADO = 2;                   // standing: carga de pie de cada FSR, gravedad y alineación
+}
+
+message PedirInfo {}
+
+message BorrarBuffersCrudo {}
+
+// Set activo del catálogo (ADR-054, punto 4).
+message SetActivo {
+  uint32 feature_set_version = 1;
+  repeated uint32 ids = 2;
+}
+
+// Un modelo de la lista de provision(): cabecera de su sobre (ADR-053). El contenido viaja
+// después por el protocolo de OTA (ADR-052).
+message ModeloAProvisionar {
+  string tipo = 1;
+  bytes model_id = 2;
+  bytes patient_id = 3;
+  uint32 version = 4;
+  uint32 feature_set_version = 5;
+  uint32 largo = 6;               // bytes del sobre
+  bytes sha256 = 7;               // huella del sobre
+}
+
+message Provision {
+  repeated ModeloAProvisionar modelos = 1;  // puede venir vacía: las capturas no la necesitan (ADR-057)
+  SetActivo set_activo = 2;
+  bool adaptacion_habilitada = 3;
+  // 4: config de feedback (SPEC-09), en la etapa 8.
+}
+
+message Calibrar {
+  Pose pose = 1;
+}
+
+// Umbrales del detector de pasos de un pie, sobre F_total (la suma de sus FSR), en las mismas
+// unidades que los FSR de la muestra (ADR-062).
+message UmbralesPie {
+  uint32 f_on = 1;
+  uint32 f_off = 2;
+}
+
+message FijarUmbrales {
+  UmbralesPie izquierdo = 1;
+  UmbralesPie derecho = 2;
+}
+
+message Armar {
+  bytes session_id = 1;
+  bytes patient_id = 2;
+  Modo modo = 3;
+  Pie pie_referencia = 4;  // ADR-063, ADR-064
+}
+
+message Cerrar {}
+
+// Intercambio de hora (ADR-056): el host anota su hora al pedir y al recibir la respuesta.
+message PedidoHora {}
+
+message Comando {
+  uint32 id = 1;  // lo repite la respuesta
+  oneof cuerpo {
+    PedirInfo pedir_info = 10;
+    BorrarBuffersCrudo borrar_buffers_crudo = 11;
+    Provision provision = 12;
+    Calibrar calibrar = 13;
+    FijarUmbrales fijar_umbrales = 14;
+    Armar armar = 15;
+    Cerrar cerrar = 16;
+    PedidoHora pedido_hora = 17;
+  }
+}
+
+enum Resultado {
+  RESULTADO_SIN_DEFINIR = 0;
+  RESULTADO_OK = 1;
+  RESULTADO_ERROR_ESTADO = 2;      // el comando no corresponde al estado actual
+  RESULTADO_ERROR_PARAMETRO = 3;
+  RESULTADO_ERROR_PLANTILLA = 4;   // falta una plantilla o no respondió
+  RESULTADO_ERROR_MOVIMIENTO = 5;  // calibración: hubo movimiento durante la pose
+  RESULTADO_ERROR_PACIENTE = 6;    // arm() en edge: el modelo en flash es de otro paciente
+  RESULTADO_ERROR_SIN_MODELO = 7;  // arm() en edge sin modelo
+  RESULTADO_ERROR_SET = 8;         // set activo con un id que no existe o que el hardware no calcula
+  RESULTADO_ERROR_INTERNO = 9;
+}
+
+message ResultadoPoseEquipo {
+  Equipo equipo = 1;
+  repeated float fsr_promedio = 2;  // promedio de cada FSR en la pose, en unidades de la muestra
+}
+
+message ResultadoCalibracion {
+  Pose pose = 1;
+  repeated ResultadoPoseEquipo equipos = 2;
+}
+
+message RespuestaHora {
+  uint64 t_device = 1;  // leído al recibir el pedido
+}
+
+message Respuesta {
+  uint32 id = 1;
+  Resultado resultado = 2;
+  string detalle = 3;
+  oneof cuerpo {
+    InfoEquipos info = 10;
+    ResultadoCalibracion calibracion = 11;
+    RespuestaHora hora = 12;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mensajes raíz por canal
+// ---------------------------------------------------------------------------------------------
+
+message MensajeUdp {
+  oneof cuerpo {
+    Beacon beacon = 1;
+  }
+}
+
+message DesdePlantilla {
+  oneof cuerpo {
+    Evento evento = 1;
+    ReporteEstado reporte = 2;
+    RegistroSync registro_sync = 3;
+    IndicadorQuietud quietud = 4;
+    Respuesta respuesta = 5;
+    Latido latido = 6;
+  }
+}
+
+message HaciaPlantilla {
+  oneof cuerpo {
+    Comando comando = 1;
+    Latido latido = 2;
+  }
+}
+
+message MensajeZancadas {
+  oneof cuerpo {
+    Evento evento = 1;
+    // 2 en adelante: vectores por pie y bilaterales, scores y snippets, en su etapa.
+  }
+}
+
+message MensajeEstado {
+  oneof cuerpo {
+    ReporteEstado reporte = 1;
+    RegistroSync registro_sync = 2;
+    InfoEquipos info = 3;
+    IndicadorQuietud quietud = 4;
+  }
+}

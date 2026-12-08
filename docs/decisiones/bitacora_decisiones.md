@@ -77,6 +77,7 @@
 | 062 | Umbrales del detector de pasos | Dos poses guiadas por la interfaz en cada sesión (sentado con los pies en el aire; parado): cero y carga de pie de cada FSR; `F_on` = cero + 15 % y `F_off` = cero + 10 % de la diferencia, ajustables en el piloto; se guardan con la sesión. Cierra CP-31 | aceptada |
 | 063 | Tipo de sujeto y pie de referencia | La interfaz registra sano (prueba) o afectado y el lado afectado; el pie de referencia del emparejado es el afectado (en los sanos, el izquierdo) y se copia en la sesión | aceptada |
 | 064 | Emparejado izquierda–derecha (CP-36) | Cada zancada del pie de referencia se empareja con la del otro pie cuyo IC cae adentro; sin par, ambigua o con pausa → no hay ciclo y queda marcada. Las features por pie se calculan siempre; las bilaterales sólo con par, nunca un 0 de relleno. Arranque e IC de baja confianza fuera del baseline; `no_crossover` adentro | aceptada |
+| 065 | Escalas de la muestra | Unidades físicas fijas, independientes del sensor: aceleración 1 mg, giro 0,1 °/s, ángulos 0,01°; FSR como **suma** de las 10 lecturas (0 a 40.950). Cuantización igual en C y en Python (mitades lejos de cero, saturación en ±32.767, −32.768 = sin dato). Detalles del contrato v1 que fija el código | aceptada |
 
 ---
 
@@ -2218,6 +2219,54 @@ Dato relevado el 2026-10-17: el bootrom del RP2350 maneja **tablas de particione
 **Apéndice conceptual (en llano).** Para comparar los dos pies hay que saber qué paso del izquierdo va con qué paso del derecho. La regla mira un paso del pie de referencia, de un contacto con el piso al siguiente, y le busca pareja: el paso del otro pie que empezó en el medio. Si no empezó ninguno, si empezaron dos o si la persona se frenó, no hay pareja y no se inventa: cada pie conserva sus números, pero ese ciclo no tiene número de simetría. Rellenar con un cero sería peor que dejar el hueco, porque cero de asimetría quiere decir "perfectamente simétrico", justo lo contrario de un tropiezo. Y la marcha normal de cada paciente se aprende con los pasos bien medidos —sin los de arranque ni los de contacto dudoso—, pero con los pasos sin cruce de carga, que para muchos pacientes son su forma habitual de caminar.
 
 **Referencia.** ADR-004, ADR-018, ADR-038, ADR-046, ADR-063; SPEC-01, SPEC-05, SPEC-09; CP-36.
+
+---
+
+## ADR-065 — Escalas de la muestra: unidades físicas fijas y FSR como suma de las 10 lecturas
+**Estado:** aceptada (2026-12-01) — **Decisión: cada campo de la muestra de 39 B lleva una unidad física fija, que no depende del sensor: aceleración en 1 mg, giro en 0,1 °/s y ángulos en 0,01°. Los FSR van como la suma de las 10 lecturas de la decimación (0 a 40.950). Precisa ADR-042, ADR-055 y ADR-058.**
+
+**Contexto.** ADR-042 y ADR-055 dejaron para la implementación la escala de cada campo de la muestra, y ADR-058 dejó abierto si los FSR van como promedio o como suma de las 10 lecturas de la decimación de ADR-014. La etapa 1 del plan de implementación las fija en el contrato (`src/firmware/shared/muestra/muestra.h` y `contratos/muestra.py`). Juan confirmó la recomendación el 2026-12-01.
+
+**Criterios.**
+1. **El paquete no recorta antes que el sensor:** el rango cubre la escala más amplia del MPU-6050, ±16 g y ±2000 °/s. Así la escala es una unidad física: si CP-39 cambia el IMU, el contrato no cambia.
+2. **El escalón es chico frente a la señal y del orden del ruido del sensor, o menor.** Con el filtro a ~44 Hz, el MPU-6050 tiene ~3 mg de ruido en la aceleración y ~0,03-0,05 °/s en el giro. Importa porque en la exploratoria el worker calcula las features sobre estos enteros (ADR-055).
+
+**Opciones evaluadas.**
+
+| Campo | Opción | Rango | Escalón | Comentario |
+|---|---|---|---|---|
+| Aceleración lineal | **1 mg (elegida)** | ±32,7 g | 1 mg | Cubre los ±16 g del sensor más el 1 g de gravedad que se resta |
+| | 1/2048 g (lo nativo a ±16 g) | ±16 g | 0,49 mg | Ata el contrato a la configuración del sensor; un valor de 16,5 g sin gravedad se recorta |
+| | 0,01 m/s² | ±33 g | ≈1 mg | Equivalente; obliga a convertir a m/s² en el micro |
+| Giro | **0,1 °/s (elegida)** | ±3277 °/s | 0,1 °/s | Cubre ±2000 °/s; el escalón es ~3 veces el ruido, irrelevante frente a señales de cientos de °/s |
+| | 1/16 °/s | ±2048 °/s | 0,0625 °/s | Más fino y exacto al pasar a coma flotante, pero menos legible |
+| | 1 mrad/s | ±1877 °/s | 0,057 °/s | No llega a ±2000 °/s |
+| Ángulos | **0,01° (elegida)** | ±327° | 0,01° | Cubre ±180°; el AHRS tiene un error de ~1° |
+| | Ángulo binario | ±180° | 0,0055° | Las restas dan la vuelta solas, pero es menos legible |
+| FSR | **Suma de las 10 lecturas (elegida)** | 0 a 40.950 | 1/10 de cuenta | No pierde la resolución que gana el promedio; el micro no divide; entra en 16 bits hasta con 16 lecturas |
+| | Promedio entero | 0 a 4095 | 1 cuenta | La unidad de siempre, pero redondear agrega un error del mismo orden que el ruido promediado: se pierde parte de lo que gana la decimación |
+| | Promedio con 4 bits de fracción | 0 a 65.520 | 1/16 de cuenta | No pierde, pero divide por 10 en el micro y la unidad es menos obvia |
+
+**Decisión.**
+1. `ax ay az`: 1 mg. `gx gy gz`: 0,1 °/s. `pitch roll yaw`: 0,01°. Son los factores que el host escribe en los metadatos del Parquet (ADR-055, punto 3).
+2. `fsr1..fsr4`: la suma de las 10 lecturas de 12 bits; dividida por 10 da cuentas del ADC. Los umbrales `F_on` y `F_off`, el promedio de cada FSR en las poses (SPEC-11) y `sessions.fsr_calibration` usan la misma unidad que la muestra. Las features de fuerza siguen definidas en cuentas (ADR-058): la suma dividida por 10.
+3. **La cuantización es la misma en el micro y en Python:** producto en float32, redondeo a la unidad más cercana con las mitades lejos de cero (`lroundf`; el `round()` de Python lleva las mitades al par) y saturación en ±32.767. El −32.768 queda para "sin dato" (NaN o lectura fallida). Es la función pura de ejemplo del arnés C↔Python: su golden vector la verifica en los dos lenguajes.
+4. **Detalles del contrato v1 que fija el código**, como dejan ADR-050 y ADR-051:
+   - orden *little-endian* y sin relleno;
+   - `device_id`: 1 plantilla izquierda, 2 derecha, 3 cintura, 0 inválido; son los mismos códigos que el enum `Equipo` de `mensajes.proto`;
+   - la aceleración y el giro van en el marco del sensor (SPEC-03 los rota con la orientación), y los ángulos son los de Fusion;
+   - la cabecera de fragmentación de BLE es de 3 bytes —número de mensaje, índice y total— en todas las características; una notificación de `stream` ocupa 3 + 4 × 39 = 159 B;
+   - en TCP, cada mensaje va precedido por su largo en varint (el formato *delimited* de protobuf);
+   - la primera zancada después de `arm()` es la 1;
+   - `feature_set_version` es un entero: el set 2-FSR es el 1.
+
+**Justificación.** Con unidades físicas fijas, un mismo número significa lo mismo en el micro, el host, el Parquet y el worker, y no depende de cómo se configure el sensor. La suma de los FSR conserva todo lo que midió el ADC y deja la conversión a cuentas en un factor conocido. La regla de redondeo escrita y verificada evita el error silencioso que ADR-050 quiere evitar: el C y el Python discrepaban justo en las mitades.
+
+**Consecuencias.** Cambian la Vista 1 §4 (la tabla de contratos y el formato de la muestra) y el contrato en `shared/`. Cerrar la etapa 1 no depende de nada más de este ADR.
+
+**Apéndice conceptual (en llano).** El micro calcula con decimales, pero la muestra lleva enteros de 16 bits, de −32.768 a 32.767, porque ocupan poco y se leen igual en C y en Python. La escala dice cuánto vale cada unidad de ese entero: con 1 mg, el número 1000 es 1 g. Elegirla es repartir los 65.536 valores posibles entre el rango y el detalle: si cada unidad vale mucho, entra todo pero se pierden detalles finos; si vale poco, se ven los detalles pero los golpes fuertes se recortan. Se eligió una escala que no recorta nada de lo que el sensor puede medir y cuyo escalón queda por debajo del ruido del sensor. Con los FSR pasa algo parecido: el micro lee cada sensor diez veces por muestra para bajar el ruido, y si guardara el promedio redondeado tiraría parte de esa mejora. Guardando la suma no se tira nada, y el promedio sale dividiendo por 10.
+
+**Referencia.** ADR-014, ADR-041, ADR-042, ADR-048, ADR-050, ADR-051, ADR-054, ADR-055, ADR-058; SPEC-03, SPEC-11; CP-39; Vista 1 §4. Ruido del MPU-6050: hoja de datos (*MPU-6000/MPU-6050 Product Specification*, rev. 3.4): densidad de ruido de 400 µg/√Hz en la aceleración y de 0,005 °/s/√Hz en el giro.
 
 ---
 

@@ -1,0 +1,122 @@
+# CI de la etapa 1 del plan de implementación: los dos firmwares compilan, los tests de C corren
+# en la computadora, el código generado coincide con sus fuentes y los contratos van y vuelven
+# entre C y Python (ADR-050 punto 8, ADR-054 punto 3, ADR-021).
+#
+# Las versiones son las mismas que en las computadoras de los autores: el SDK, el toolchain y
+# picotool salen del bloque de src/firmware/CMakeLists.txt; CMake y Ninja, de
+# tools/instalar_toolchain.py; Python, de los .python-version y los uv.lock de cada componente.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/firmware/**"
+      - "src/host/**"
+      - "src/worker/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "src/firmware/**"
+      - "src/host/**"
+      - "src/worker/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.11"
+
+jobs:
+  contratos:
+    name: Contratos y arnés C <-> Python
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: CMake y Ninja anclados (caché)
+        uses: actions/cache@v5
+        with:
+          path: ~/.pico-sdk
+          key: pc-${{ runner.os }}-${{ hashFiles('src/firmware/CMakeLists.txt', 'src/firmware/tools/instalar_toolchain.py') }}
+
+      - name: Instalar CMake y Ninja
+        run: uv run --no-project --python 3.13 src/firmware/tools/instalar_toolchain.py --solo cmake,ninja
+
+      - name: Tests de C en la computadora (muestra, fragmentos, mensajes, catálogo, golden vector)
+        run: uv run --no-project --python 3.13 src/firmware/tools/fw.py probar
+
+      - name: Entorno de contratos (lockfile)
+        run: uv sync --locked --project src/firmware/shared/python
+
+      - name: El código generado coincide con sus fuentes
+        run: uv run --project src/firmware/shared/python python src/firmware/tools/generar.py --verificar
+
+      - name: Tests de Python con las idas y vueltas C <-> Python
+        env:
+          MARCHA_EXIGIR_C: "1"
+        run: uv run --project src/firmware/shared/python pytest src/firmware/shared/python -v
+
+  firmware:
+    name: Firmwares (plantilla y cintura)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: SDK y toolchain anclados (caché)
+        uses: actions/cache@v5
+        with:
+          path: ~/.pico-sdk
+          key: pico-sdk-${{ runner.os }}-${{ hashFiles('src/firmware/CMakeLists.txt', 'src/firmware/tools/instalar_toolchain.py') }}
+
+      - name: Instalar SDK, toolchain, CMake, Ninja, picotool y pioasm
+        run: uv run --no-project --python 3.13 src/firmware/tools/instalar_toolchain.py
+
+      - name: Compilar
+        run: uv run --no-project --python 3.13 src/firmware/tools/fw.py compilar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-banco_pico2w
+          path: |
+            src/firmware/build/banco_pico2w/insole/plantilla.uf2
+            src/firmware/build/banco_pico2w/insole/plantilla.elf
+            src/firmware/build/banco_pico2w/waist/cintura.uf2
+            src/firmware/build/banco_pico2w/waist/cintura.elf
+
+  python:
+    name: Entorno ${{ matrix.componente }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        componente: [host, worker]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Entorno (lockfile)
+        run: uv sync --locked --project src/${{ matrix.componente }}
+
+      - name: Tests
+        run: uv run --project src/${{ matrix.componente }} pytest src/${{ matrix.componente }} -v
