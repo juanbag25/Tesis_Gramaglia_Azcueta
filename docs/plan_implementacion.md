@@ -37,7 +37,7 @@
 | Etapa | Carriles | Listo cuando |
 |---|---|---|
 | **0** · Arranque | X | el trámite del comité está iniciado, hay borrador de protocolo, las celdas se cargan con corriente limitada y las herramientas están en las dos computadoras |
-| **1** · Cimientos | F, P, W | CI en verde con los contratos v1 y el arnés C↔Python |
+| **1** · Cimientos ✅ | F, P, W | CI en verde con los contratos v1 y el arnés C↔Python |
 | **2** · Cadena sin hardware | P, D, W | una sesión sintética llega a la base local y al Parquet, se grafica y reenviarla no duplica nada |
 | **3** · Banco | B, F | cada prueba dejó su resultado en la CP o el ADR que informa |
 | **4** · Captura de punta a punta en banco | F, P, W | una sesión de banco queda completa en la base y en Parquet, y un corte la cierra con su motivo |
@@ -81,12 +81,12 @@ flowchart LR
 
 **Listo:** el trámite del comité está iniciado, hay un borrador del protocolo, las celdas se cargan con corriente limitada y las herramientas están instaladas en las dos computadoras.
 
-### Etapa 1 — Cimientos: build, contratos, arnés de pruebas y CI
+### Etapa 1 — Cimientos: build, contratos, arnés de pruebas y CI ✅
 
 - **F — build del firmware.** Proyecto CMake del Pico SDK con `insole/`, `waist/` y `shared/`, con las versiones del SDK y del toolchain ancladas y verificadas al implementar (`stack_tecnologico.md`). Un comando para compilar y otro para grabar; logs por UART o USB. Grabar y depurar por SWD, con una sonda de depuración, evitaría el USB del Pico y, con él, abrir el switch cada vez; se prueba en el banco. **Capa de drivers por placa,** separada de la lógica: el banco con el Pico 2 W hoy y, si se adopta, la placa propia, que sólo difiere en esa capa (`placa_v2_propuesta.md` §7). Es la misma separación que pide la regla de funciones puras (ADR-021, nota del 2026-11-08).
-- **P y W — entornos de Python** con lockfile, uno por componente: el host no necesita TensorFlow. Una versión de Python que tenga `tomllib` (3.11 o más, ADR-054) y que soporte TF/LiteRT *(verificar al instalar)*.
+- **P y W — entornos de Python** con lockfile, uno por componente: el host no necesita TensorFlow. Una versión de Python que tenga `tomllib` (3.11 o más, ADR-054) y que soporte TF/LiteRT *(verificado el 2026-12-01: Python 3.13; ver `stack_tecnologico.md`)*.
 - **Contratos v1, con lo que necesita la captura:**
-  - **La muestra de 39 B** (Vista 1 §4) con la **escala de cada campo**, que quedó para la implementación (ADR-042, ADR-055); para los FSR, si va el promedio o la suma de las 10 lecturas (ADR-058). Empaquetador en C y lector en Python.
+  - **La muestra de 39 B** (Vista 1 §4) con la **escala de cada campo**, que quedó para la implementación (ADR-042, ADR-055); para los FSR, si va el promedio o la suma de las 10 lecturas (ADR-058). *Fijadas en ADR-065.* Empaquetador en C y lector en Python.
   - **`mensajes.proto`** con los mensajes de la captura: eventos y zancadas, estado, comandos de SPEC-11 y sus respuestas, beacon, registro de la sincronización e intercambio de hora, con los `max_size`/`max_count` de nanopb (ADR-050). Los vectores, scores, snippets y el OTA se agregan en su etapa, con las reglas de evolución de ADR-050.
   - **`features.toml`** con las 47 features y el set activo 2-FSR (ADR-023, ADR-040), y el script que genera la tabla de C (ADR-054).
   - **El `.gatt` de la cintura,** con los UUID publicados para el host y la cabecera de fragmentación (ADR-051).

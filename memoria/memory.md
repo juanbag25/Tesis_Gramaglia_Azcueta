@@ -9,7 +9,7 @@ Proyecto Final de Carrera de Bioingeniería (ITBA, 16.30), "la tesis". Sistema d
 **Explicar y consultar ANTES de decidir.** Ante cualquier decisión de diseño/arquitectura: exponer el problema, las **opciones con pros/cons** y una recomendación, y **esperar la confirmación de Juan** antes de escribir ADRs/specs o editar docs. (Registrado 2026-07-19: se tomó ADR-019/SPEC-07 sin consultar; Juan pidió no repetirlo.)
 
 ## Estado (2026-12-01)
-- **Etapa 1 del plan (2026-12-01): build, contratos v1, arnés C↔Python y CI.** El código empezó: `src/firmware/` (CMake con `insole/`, `waist/`, `shared/` y la capa de drivers `boards/`), `src/host/` y `src/worker/` con sus entornos. Cómo compilar, grabar y probar: `src/firmware/README.md`.
+- **Etapa 1 del plan ✅ (escrita el 2026-12-01; CI en verde en `master` el 2026-12-08): build, contratos v1, arnés C↔Python y CI.** El código empezó: `src/firmware/` (CMake con `insole/`, `waist/`, `shared/` y la capa de drivers `boards/`), `src/host/` y `src/worker/` con sus entornos. Cómo compilar, grabar y probar: `src/firmware/README.md`.
   - **Escalas de la muestra (ADR-065, OK de Juan):** 1 mg, 0,1 °/s y 0,01°; FSR = suma de las 10 lecturas (0 a 40.950; ÷10 = cuentas). Cuantización con las mitades lejos de cero, saturación en ±32.767 y −32.768 = sin dato; es la función pura de ejemplo del arnés, con su golden vector.
   - **Código generado:** `src/firmware/tools/generar.py` regenera la tabla de C del catálogo, nanopb, `mensajes_pb2`, los UUID de BLE para el host y los golden vectors; CI corre `--verificar`. No se edita a mano.
   - **Generador sintético de marcha:** `contratos.sintetico` (en `src/firmware/shared/python`): los tres equipos, con eventos conocidos y anomalías. Sirve para la etapa 2 (host, `seed.sql`).

@@ -2,6 +2,14 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-08 — Etapa 1 cerrada: CI en verde en `master`
+
+- **Commit y push con el OK de Juan:** `821e385` trae la etapa 1 entera (los 88 archivos de la entrada siguiente).
+- **El primer CI no arrancó:** `astral-sh/setup-uv` no publica un tag mayor (`v10`), sólo versiones completas. Se ancló a `v10.4.1` (`6319f0e`), después de verificar que las otras tres actions sí tienen su tag (`checkout@v7`, `cache@v5`, `upload-artifact@v7`).
+- **CI en verde** (run 48083335584): compilan los dos firmwares, que quedan como artefacto. También pasan los tests de C y de Python, el chequeo del código generado y las idas y vueltas C↔Python, sin tests salteados.
+- **Etapa 1 marcada ✅** en el mapa y en el título de `docs/plan_implementacion.md`. El texto de la etapa ahora dice que Python 3.13 está verificado y que las escalas las fijó ADR-065.
+- **Archivos:** `docs/plan_implementacion.md`, `README.md`, `CLAUDE.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-12-01 — Etapa 1 del plan: build, contratos v1, arnés C↔Python y CI
 
 - **Pedido:** arrancar la etapa 1 de `docs/plan_implementacion.md`. Antes, Juan aprobó la propuesta de herramientas y las escalas de la muestra, presentadas con opciones, pros y contras.
