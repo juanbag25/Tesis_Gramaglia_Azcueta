@@ -35,10 +35,20 @@ datasets/
 *.tflite
 # Golden vectors del arnés C<->Python: datos sintéticos que sí se versionan (Vista 2 §1, regla de paridad).
 !src/firmware/shared/tests/golden/*.csv
+# BOM y posiciones (CPL) de las placas para JLCPCB: se versionan con el diseño (hardware/README.md).
+!hardware/**/*.csv
 models_artifacts/
 *.ckpt
 *.pt
 *.h5
+
+# === KiCad (hardware/) ===
+*-backups/
+*.kicad_prl
+fp-info-cache
+*.lck
+\#auto_saved_files#
+_autosave-*
 
 # === Node (si alguna app lo usa) ===
 node_modules/

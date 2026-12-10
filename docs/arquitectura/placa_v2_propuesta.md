@@ -1,5 +1,7 @@
 # Placa v2 — propuesta de hardware propio (máxima)
 
+> **Reemplazada el 2026-12-10 por `placa_v2.md`.** El diseño para pedir son dos versiones más simples que ésta: simple (Pico 2 W + placa base) y sofisticada (RP2350B + RM2), sin BQ25155, sin TPS63802 y con el IMU por I²C (`placa_v2.md` §2 dice qué cambió y por qué). Este documento queda como historia, con sus fotos (§12).
+
 > **Qué es.** Propuesta para reemplazar el Pico 2 W y los módulos sueltos (cargador, IMU, divisores) por una **placa propia**, fabricada y armada en China, que sirva a la mínima y a la máxima. **Es una propuesta: no hay nada decidido.** Las decisiones abiertas están en **CP-39** (resumidas en §10); cuando se tomen, van a un ADR. Mientras tanto rigen `esquema_alimentacion.md` y los ADR vigentes (ADR-026, ADR-030, ADR-035, ADR-041).
 >
 > **Origen:** pedido de Tobías (2026-11-27). Los datos de los componentes se verificaron en sus datasheets, en la guía *Hardware design with RP2350* y en el pico-sdk (2026-11-17 y 2026-11-27). Lo que falta verificar está en §11.
@@ -34,6 +36,8 @@ Cambiar de micro o de radio obliga a reescribir todo eso. La propuesta usa **los
 | **Batería** | 1S LiPo con PCM propio, a un **JST-SH de 2 pines** | La capacidad depende de dónde vaya (decisión 1). El conector sirve para desconectarla. Si la celda trae NTC, va al TS del cargador. |
 | **Carga y datos** | Conector magnético de 4 pines (VBUS, D+, D−, GND) o USB-C (decisión 5), con protección ESD | Un solo conector para cargar y, en desarrollo, programar por USB. |
 | **Depuración** | Pads de SWD (SWCLK, SWDIO, GND), RUN y BOOTSEL (QSPI_SS) | Sin botones ni conector montados, y sin LEDs: avisan el motor y la app. |
+
+Las fotos de cada pieza están en §12.
 
 ## 3. Alimentación
 
@@ -159,6 +163,40 @@ Del orden de **22 × 30 mm con componentes en las dos caras**. Como referencia, 
 - **RM2:** la zona libre de la antena (§2.4 de su datasheet, que está en una figura).
 - **Corriente pico real** del WiFi más el motor, contra la protección de 1,2 o 1,6 A.
 - **Stock en LCSC** al momento del pedido.
+
+## 12. Cómo es cada componente
+
+Una foto real por pieza. Las de LCSC muestran el componente sobre una grilla de 1 mm, con la regla en centímetros: así se ve su tamaño real. Donde dice «ej.», la foto es de un modelo concreto que cumple con lo pedido en §2, no de una elección cerrada. Las fotos están en `img/placa_v2/`.
+
+La misma lista, con las fotos dentro del esquemático por bloques y casillas para revisar cada componente y cada conexión, está en una página interactiva: https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N. Es privada: para que la abra otra persona hay que compartirla desde su menú Share.
+
+| Componente | Foto | Fuente |
+|---|---|---|
+| **U3** · RP2350B (QFN-80, 10 × 10 mm) | <img src="img/placa_v2/rp2350b.jpg" width="120" alt="RP2350B"> | [LCSC C42415655](https://www.lcsc.com/product-detail/C42415655.html) |
+| **U6** · RM2 (14,5 × 16,5 mm, antena impresa) | <img src="img/placa_v2/rm2.jpg" width="120" alt="RM2"> | Raspberry Pi, datasheet del RM2 (CC BY-ND 4.0) |
+| **U7** · ICM-45686 (LGA-14, 3 × 2,5 mm) | <img src="img/placa_v2/icm45686.jpg" width="120" alt="ICM-45686"> | [LCSC C22459454](https://www.lcsc.com/product-detail/C22459454.html) |
+| **U1** · BQ25155 (DSBGA-20, 2,0 × 1,6 mm) | <img src="img/placa_v2/bq25155.jpg" width="120" alt="BQ25155"> | [LCSC C2861172](https://www.lcsc.com/product-detail/C2861172.html) |
+| **U2** · TPS63802 (VSON-10, 2 × 3 mm) | <img src="img/placa_v2/tps63802.jpg" width="120" alt="TPS63802"> | [LCSC C2845237](https://www.lcsc.com/product-detail/C2845237.html) |
+| **L1** · 0,47 µH en 2016 (ej.: Chilisin BDCD00201610R47MS1) | <img src="img/placa_v2/bobina-047uh.jpg" width="120" alt="Bobina de 0,47 µH"> | [LCSC C2838393](https://www.lcsc.com/product-detail/C2838393.html) |
+| **L2** · Abracon AOTA-B201610S3R3-101-T (3,3 µH) | <img src="img/placa_v2/bobina-aota-3u3.jpg" width="120" alt="Bobina AOTA"> | [LCSC C42411119](https://www.lcsc.com/product-detail/C42411119.html) |
+| **Y1** · ABM8-272-T3 (12 MHz, 3,2 × 2,5 mm) | <img src="img/placa_v2/cristal-abm8.jpg" width="120" alt="Cristal ABM8"> | [LCSC C20625731](https://www.lcsc.com/product-detail/C20625731.html) |
+| **U4** · W25Q128JVPIQ (WSON-8, 6 × 5 mm) | <img src="img/placa_v2/flash-w25q128.jpg" width="120" alt="Flash W25Q128"> | [LCSC C190862](https://www.lcsc.com/product-detail/C190862.html) |
+| **U5** · APS6404L-3SQR-ZR (opcional, USON-8) | <img src="img/placa_v2/psram-aps6404.jpg" width="120" alt="PSRAM APS6404L"> | [LCSC C3040877](https://www.lcsc.com/product-detail/C3040877.html) |
+| **U8** · ESD (ej.: USBLC6-2SC6, SOT-23-6) | <img src="img/placa_v2/esd-usblc6.jpg" width="120" alt="USBLC6-2SC6"> | [LCSC C7519](https://www.lcsc.com/product-detail/C7519.html) |
+| **Q1** · MOSFET N (ej.: AO3400A, SOT-23) | <img src="img/placa_v2/mosfet-ao3400a.jpg" width="120" alt="AO3400A"> | [LCSC C20917](https://www.lcsc.com/product-detail/C20917.html) |
+| **D1** · Schottky (ej.: RB521S30T1G, SOD-523) | <img src="img/placa_v2/schottky-rb521s.jpg" width="120" alt="RB521S30"> | [LCSC C145179](https://www.lcsc.com/product-detail/C145179.html) |
+| **J2** · JST SM02B-SRSS-TB (batería) | <img src="img/placa_v2/jst-sh-2p.jpg" width="120" alt="JST-SH 2 pines"> | [LCSC C160402](https://www.lcsc.com/product-detail/C160402.html) |
+| **J3** · JST SM08B-SRSS-TB (arnés, si es cable) | <img src="img/placa_v2/jst-sh-8p.jpg" width="120" alt="JST-SH 8 pines"> | [LCSC C160407](https://www.lcsc.com/product-detail/C160407.html) |
+| **J1**, opción magnética (ej.: Xinyangze YZ103915020T-04025-02) | <img src="img/placa_v2/pogo-magnetico-4p.jpg" width="120" alt="Conector magnético de 4 pines"> | [LCSC C6276862](https://www.lcsc.com/product-detail/C6276862.html) |
+| **J1**, opción USB-C (ej.: 16 pines) | <img src="img/placa_v2/usb-c-16p.jpg" width="120" alt="USB-C de 16 pines"> | [LCSC C2765186](https://www.lcsc.com/product-detail/C2765186.html) |
+| **SW1** · pulsador lateral, sólo cintura (ej.: ALPS SKSLLAE010) | <img src="img/placa_v2/pulsador-lateral.jpg" width="120" alt="Pulsador lateral"> | [LCSC C139802](https://www.lcsc.com/product-detail/C139802.html) |
+| **Resistencias 0402** (R3 a R23) | <img src="img/placa_v2/resistencia-0402.jpg" width="120" alt="Resistencia 0402"> | [LCSC C25744](https://www.lcsc.com/product-detail/C25744.html) |
+| **Capacitores 0402** (desacople, cristal, FSR) | <img src="img/placa_v2/capacitor-0402.jpg" width="120" alt="Capacitor 0402"> | [LCSC C1525](https://www.lcsc.com/product-detail/C1525.html) |
+| **Capacitores 0603** (potencia y motor) | <img src="img/placa_v2/capacitor-0603.jpg" width="120" alt="Capacitor 0603"> | [LCSC C19702](https://www.lcsc.com/product-detail/C19702.html) |
+| **M1** · motor ERM (referencia: KOTL, cilíndrico; el de moneda es igual de válido) | <img src="img/placa_v2/motor-erm.jpg" width="120" alt="Motor vibrador ERM"> | [LCSC C2894731](https://www.lcsc.com/product-detail/C2894731.html) |
+| **FSR1–FSR4** · Interlink FSR 402 (13 mm) | <img src="img/placa_v2/fsr402.jpg" width="120" alt="FSR 402"> | [SparkFun](https://www.sparkfun.com/force-sensitive-resistor-0-5.html) |
+| **TP1** · cable Tag-Connect TC2030-NL (la placa lleva sólo los pads) | <img src="img/placa_v2/tag-connect.jpg" width="120" alt="Cable Tag-Connect"> | [Tag-Connect](https://www.tag-connect.com/product/tc2030-idc-nl) |
+| **BT1** · celda LiPo (foto de referencia) | <img src="img/placa_v2/lipo.jpg" width="120" alt="Celda LiPo"> | [Kristoferb, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lipolybattery.jpg) (CC BY-SA 3.0) |
 
 ## Referencias
 

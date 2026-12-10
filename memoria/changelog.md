@@ -2,6 +2,30 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-10 — Placa v2 en dos versiones, revisada para pedir a JLCPCB (CP-39)
+
+- **Pedido de Tobías (2026-12-01 y 2026-12-10):** dos versiones de la placa v2, para mandar a fabricar ambas y usar según convenga: una simple, con el Pico 2 W como módulo, y una sofisticada, lo más chica posible, sin el Pimoroni. Además: documentarlas, revisarlas antes del PCB (funcionamiento, uso, stock y pedido llave en mano a JLCPCB con retiro en China) y dejar todo listo para dibujar el PCB.
+- **Nuevo `docs/arquitectura/placa_v2.md`** (aprobado por Tobías; falta el OK de Juan, CP-39). Tiene las dos versiones, lo que comparten, pines, lista de materiales con códigos y stock de JLCPCB del 2026-12-10, conexiones, notas para el firmware, la revisión, el uso, el pedido y el paso al PCB.
+  - **Simple:** el Pico 2 W soldado plano sobre una placa base de ≈51 × 36 mm y 2 capas; el 4º FSR va por una llave SN74LVC1G3157 en GP28.
+  - **Sofisticada:** RP2350B + RM2 + 16 MB en ≈32 × 42 mm, 4 capas y una cara; 4 FSR directos y LDO AP2112K-3.3.
+  - **En las dos:** USB-C para cargar y programar, MCP73831 (≈213 mA), un P-FET de power path y otro contra la batería invertida, interruptor en EN, ICM-45686 por I²C en GP20/21 con INT1 en GP22, NPN para el motor en GP18, un conector JST-SH por FSR y JP1 en GP17 para CP-40.
+- **Revisión (§7, 22 puntos).** Entre otros:
+  - un conector por FSR y un filtro de 100 nF en cada entrada;
+  - protección contra la batería invertida;
+  - luz de encendido en la sofisticada;
+  - en la simple, el USB-C con datos por TP2/TP3 y pads BOOT y RUN;
+  - divisores de USB y de batería iguales a los del Pico 2 W;
+  - corte por baja tensión en ~3,5 V;
+  - rótulos para no confundir el conector del motor;
+  - reemplazos por stock: el clon del JST-PH, el B5819W y el KT-0603YG.
+- **Corrección:** la página decía que el AP2112K es el regulador del diseño mínimo de Raspberry Pi, pero ese diseño usa un NCP1117, que con una LiPo no llega a 3,3 V. Verificado en *Hardware design with RP2350*; el AP2112K se queda.
+- **Pedido llave en mano, verificado:** todo está en el stock de JLCPCB salvo el Pico 2 W y el RM2, que se piden antes por su compra global (DigiKey o Mouser, en rollo). Va con el armado económico, de una cara, y se entrega o se retira en China con un 8 % de IVA.
+- **Paso al PCB:** nueva carpeta `hardware/` con su README (un proyecto de KiCad 10 por placa). El `.gitignore` deja afuera los respaldos y la caché de KiCad, y versiona la BOM y el CPL.
+- **`placa_v2_propuesta.md`** queda como historia, con una nota que apunta al documento nuevo. Se actualizaron CP-39 y CP-40, y los punteros de `CLAUDE.md`, `README.md`, el maestro y `esquema_alimentacion.md` §7.
+- **Fotos:** 11 nuevas en `docs/arquitectura/img/placa_v2/`: Pico 2 W, cargador, P-FET, LDO, llave, Schottky, los dos LED, clon del JST-PH, NPN e interruptor.
+- **Página interactiva:** versión 8, con la revisión y el pedido.
+- **Archivos:** `docs/arquitectura/placa_v2.md` (nuevo), `docs/arquitectura/placa_v2_propuesta.md`, `docs/arquitectura/img/placa_v2/` (11 fotos nuevas), `docs/cuestiones_pendientes.md`, `docs/arquitectura/esquema_alimentacion.md`, `docs/arquitectura/Arquitectura_Sistema_Marcha.md`, `hardware/README.md` (nuevo), `.gitignore`, `CLAUDE.md`, `README.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-12-08 — Etapa 1 cerrada: CI en verde en `master`
 
 - **Commit y push con el OK de Juan:** `821e385` trae la etapa 1 entera (los 88 archivos de la entrada siguiente).
@@ -9,6 +33,25 @@
 - **CI en verde** (run 48083335584): compilan los dos firmwares, que quedan como artefacto. También pasan los tests de C y de Python, el chequeo del código generado y las idas y vueltas C↔Python, sin tests salteados.
 - **Etapa 1 marcada ✅** en el mapa y en el título de `docs/plan_implementacion.md`. El texto de la etapa ahora dice que Python 3.13 está verificado y que las escalas las fijó ADR-065.
 - **Archivos:** `docs/plan_implementacion.md`, `README.md`, `CLAUDE.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
+## 2026-12-01 — Fotos de los componentes de la placa v2
+
+- **Pedido de Tobías:** sumar una imagen real de cada componente a la propuesta y al esquemático.
+- **`placa_v2_propuesta.md` §12 (nueva):** una foto por pieza, en total 25, con su fuente. La mayoría son fichas de LCSC, que muestran la pieza sobre una grilla de 1 mm y dejan ver su tamaño real. Además:
+  - el RM2, del datasheet de Raspberry Pi (CC BY-ND 4.0);
+  - el FSR 402, de SparkFun;
+  - el cable SWD, de Tag-Connect;
+  - una LiPo de referencia, de Wikimedia Commons (CC BY-SA 3.0).
+- **Modelos de ejemplo con código de LCSC:** donde la propuesta no fija un modelo, la tabla nombra uno concreto como ejemplo, sin cerrar la elección:
+  - ESD USBLC6-2SC6;
+  - MOSFET AO3400A;
+  - Schottky RB521S30T1G;
+  - bobina Chilisin BDCD00201610R47MS1;
+  - pulsador ALPS SKSLLAE010;
+  - conector magnético o USB-C para J1.
+- **Fotos** en `docs/arquitectura/img/placa_v2/`, achicadas a 480 px (≈850 KB en total).
+- **Página interactiva del esquemático:** las mismas fotos dentro de los bloques y en cada fila de la lista de verificación (link en §12).
+- **Archivos:** `docs/arquitectura/placa_v2_propuesta.md`, `docs/arquitectura/img/placa_v2/` (25 fotos, nuevas) y `memoria/changelog.md`. Se subieron con el commit del 2026-12-10.
 
 ## 2026-12-01 — Etapa 1 del plan: build, contratos v1, arnés C↔Python y CI
 

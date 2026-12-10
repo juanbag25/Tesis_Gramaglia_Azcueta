@@ -72,7 +72,7 @@ Tres nodos, todos **Raspberry Pi Pico 2 W** (RP2350, Cortex-M33 @150 MHz, 520 KB
 
 **Consideración de radio:** el CYW43439 es un chip único WiFi+BLE con **una sola antena** en 2,4 GHz. La cintura debe sostener **WiFi-AP + BLE simultáneos** por **coexistencia** (time-division). Es un requisito permanente de la máxima y se asume desde la mínima (**§15**, Riesgos).
 
-> **Detalle** (tabla de nodos, canales por pie, pinout de referencia): **Vista 1 §1**. Estado del PCB y checklist de la próxima revisión: `esquema_alimentacion.md`. Propuesta de placa propia para la máxima, sin decidir: `placa_v2_propuesta.md` (CP-39).
+> **Detalle** (tabla de nodos, canales por pie, pinout de referencia): **Vista 1 §1**. Estado del PCB y checklist de la próxima revisión: `esquema_alimentacion.md`. Placa propia en dos versiones, simple y sofisticada, falta el OK de Juan: `placa_v2.md` (CP-39).
 
 ---
 

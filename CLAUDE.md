@@ -69,7 +69,8 @@ tesis/
 │   ├── arquitectura/          # maestro (índice+overview) + vistas/ + stack_tecnologico.md
 │   │   ├── vistas/            # 1 sistema · 2 firmware (+ specs) · 3 datos-ml (+ análisis) · 4 backend
 │   │   ├── esquema_alimentacion.md   # hardware, cableado y checklist del PCB
-│   │   ├── placa_v2_propuesta.md     # propuesta de placa propia para la máxima (CP-39, sin decidir)
+│   │   ├── placa_v2.md               # placa propia en dos versiones, simple y sofisticada, para pedir a JLCPCB (CP-39, falta el OK de Juan)
+│   │   ├── placa_v2_propuesta.md     # propuesta anterior de la placa (2026-11-27), histórica
 │   │   └── *.mermaid          # topología, ER, ciclo de modelos, adquisición, calibración, alimentación
 │   ├── decisiones/            # bitácora de ADRs + índice — única lista de decisiones
 │   ├── investigacion/         # bibliografía (22 papers), features, pinout, fundamentos
@@ -79,6 +80,7 @@ tesis/
 │   ├── firmware/              # C/C++ Pico SDK: insole/ · waist/ · shared/
 │   ├── host/                  # app de ingesta/puente + UI de control (bleak + FastAPI)
 │   └── worker/                # reentrenamiento (Python)
+├── hardware/                  # placas en KiCad (placa v2): se dibujan desde docs/arquitectura/placa_v2.md
 └── memoria/
     ├── memory.md              # memoria viva del proyecto
     └── changelog.md           # registro cronológico de cambios
@@ -89,6 +91,7 @@ tesis/
 - **Firmware (C/C++ Pico SDK):** `src/firmware/`. `insole/` y `waist/` comparten código en `shared/` (catálogo `features.toml`, formato de la muestra, `mensajes.proto`, sync, protocolo OTA — ADR-050 a 054). La definición de features en `shared/` **debe coincidir** con la del worker (misma semántica, versionada).
 - **App host / puente:** `src/host/`. Ingesta por BLE, buffer local, puente OTA, UI de control (FastAPI), escritura a Supabase, runtime espejo para modelos de clase H.
 - **Worker de reentrenamiento (Python):** `src/worker/`. Entrena clases E/H/W, cuantiza a int8 (TF/Keras + PTQ), publica modelos al registry.
+- **Placas (KiCad 10):** `hardware/`. Cada placa se dibuja desde `docs/arquitectura/placa_v2.md`, que manda: si el dibujo cambia algo, se corrige primero ese documento. Cada pieza lleva su código de LCSC.
 - **Base de datos:** `src/db/`. El esquema se modifica **sólo con una migración nueva** en `src/db/supabase/migrations/` (CLI de Supabase con `--workdir src/db`); una migración aplicada no se edita y la base remota no se toca a mano. `schema.sql` es un **snapshot generado**: no se edita a mano (ADR-045). *Mientras la base no exista, `schema.sql` es el diseño y es lo que se edita.*
 
 ## Convenciones e invariantes (no romper sin un ADR nuevo)
