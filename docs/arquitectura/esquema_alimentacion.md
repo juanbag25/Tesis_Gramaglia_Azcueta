@@ -153,7 +153,7 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 
 > Consolidado para que sea **una sola vuelta de rediseño**. Incluye lo de alimentación y todo lo demás que quedó pendiente de placa.
 >
-> **Placa propia (CP-39).** Para esta revisión se propone una placa propia en dos versiones, simple (Pico 2 W + placa base) y sofisticada (RP2350B + RM2): `placa_v2.md` (2026-12-10; reemplaza a `placa_v2_propuesta.md`). Resuelve los ítems 1 a 4, 8 y 9; el 5 en parte (el firmware sabe si hay USB, pero no si terminó la carga); el 6 de otra forma (interruptor en EN en las tres unidades, que cambia ADR-035), y el 7 sigue abierto (decisión 1 de CP-39). Hasta que Juan la apruebe, este checklist sigue vigente.
+> **Placa propia (CP-39).** Para esta revisión se propone una placa propia en dos versiones, simple (Pico 2 W + placa base) y sofisticada (RP2350B + RM2): `placa_v2.md` (2026-12-10; reemplaza a `placa_v2_propuesta.md`). Resuelve los ítems 1 a 4, 8 y 9; el 5 en parte (el firmware sabe si hay USB, pero no si terminó la carga); el 6 de otra forma (interruptor en EN en las tres unidades, que cambia ADR-035), y el 7 sigue abierto (CP-41). **Juan la aprobó el 2026-12-18 (ADR-066):** este checklist queda para el prototipo de banco.
 
 | # | Cambio | Prioridad | Ref |
 |---|---|---|---|

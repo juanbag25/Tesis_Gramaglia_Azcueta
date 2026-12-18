@@ -2,6 +2,21 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-18 — Placa v2 aprobada (ADR-066) y PCB de la simple dibujado en 2 capas
+
+- **Juan dio el OK a las dos versiones de la placa v2** (Tobías, 2026-12-18). Nuevo **ADR-066**: la revisión 2 del hardware son dos placas que arma JLCPCB, la simple (Pico 2 W soldado sobre una placa base) y la sofisticada (RP2350B + RM2). Revisa ADR-026 y ADR-030 (el ICM-45686 reemplaza al MPU-6050, con DATA_READY en GP22), ADR-035 (interruptor en EN en las tres unidades; batería con ficha) y ADR-041 (en la sofisticada, los 4 FSR sin llave). Notas en cada ADR revisado y filas del índice actualizadas.
+- **Cuestiones:** CP-39 y CP-01 pasan a Resueltas. La decisión 1 de CP-39 (qué batería y dónde va) queda como **CP-41**, con las candidatas y sus medidas típicas; no frena el pedido, porque R6 = 4,7 kΩ (~213 mA) sirve para cualquier celda de 450 mAh en adelante. CP-09 apunta a CP-41.
+- **Motor (CP-01):** Tobías contó que es un vibrador de moneda de dos cables (ERM) y que en el banco andaba a 3,3 V, con el transistor modulando la intensidad. La placa lo deja en VSYS, como fija `esquema_alimentacion.md` (el motor nunca del riel de los sensores), y el firmware limita el PWM a un promedio de ~3,3 V. Pasarlo a 3,3 V son dos pads, si se prefiere.
+- **Cantidades del pedido:** al menos 6 simples y 4 sofisticadas (dos equipos de la simple y uno de la sofisticada, con repuesto). En `placa_v2.md` §9.
+- **PCB de la simple (`hardware/placa_v2_simple/`), terminado:** Tobías pidió que fuera lo más simple posible, sacrificando un poco de tamaño antes que agregar capas, con tres agujeros de montaje. Quedó en **2 capas y 55,5 × 42 mm** (antes, un borrador de 4 capas y 51 × 40):
+  - el motor pasó al borde izquierdo y el interruptor a la fila de abajo, para dejarle la esquina derecha al USB-C, la batería y el cargador; D+ y D− suben por el borde derecho hasta TP3 y TP2 del Pico sin cambiar de capa;
+  - los dos agujeros del Pico del lado del USB entraron en su huella (eran H1 y H2 sueltos, que caían dentro de su courtyard); queda H1 en la esquina de la antena;
+  - las patas de sujeción de los conectores van a masa, y las zonas sin cobre de la antena ya no incluyen la pasta (el DRC las marcaba en los pines 20 y 21);
+  - serigrafía: el nombre de cada conector, «+» en J7 y J2, BOOT, RUN y LADO; atrás, el título y la guía de conectores. Los campos LCSC y MPN de las huellas quedan ocultos;
+  - **DRC de KiCad: 0 errores, 0 avisos, 0 sin conectar y paridad con el esquemático; ERC: 0.** Salidas para JLCPCB en `fabricacion/` (Gerber y taladros en zip, BOM, CPL).
+- **Generador** (`hardware/placa_v2_simple/generador/`): el ruteador marca las pistas ya trazadas 0,03 mm más anchas (en diagonal quedaban a 0,19 mm), une primero los pads de masa que quedan encerrados entre pads a 0,5 mm, y los scripts ya no dependen de rutas de la computadora de Tobías (toman la raíz del repo de su ubicación, o `TESIS_REPO` y `KICAD_DIR`).
+- Actualizados `placa_v2.md` (estado, tamaño, §3.6 motor, nueva §4.0 del PCB, agujeros, uso, cantidades y §11), el README de la placa, `CLAUDE.md`, `README.md`, `esquema_alimentacion.md` §7 y `memory.md`.
+
 ## 2026-12-10 — Placa v2 en dos versiones, revisada para pedir a JLCPCB (CP-39)
 
 - **Pedido de Tobías (2026-12-01 y 2026-12-10):** dos versiones de la placa v2, para mandar a fabricar ambas y usar según convenga: una simple, con el Pico 2 W como módulo, y una sofisticada, lo más chica posible, sin el Pimoroni. Además: documentarlas, revisarlas antes del PCB (funcionamiento, uso, stock y pedido llave en mano a JLCPCB con retiro en China) y dejar todo listo para dibujar el PCB.

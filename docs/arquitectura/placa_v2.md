@@ -6,7 +6,7 @@
 >
 > Las dos usan los mismos conectores, cables, batería e interruptor, y corren el mismo firmware con un archivo de placa distinto.
 >
-> **Estado:** propuesta de Tobías (2026-12-01), **revisada el 2026-12-10** para pasar al PCB (§7). **Falta el OK de Juan** (CP-39): hasta entonces no es una decisión y no lleva ADR. Mientras tanto rigen `esquema_alimentacion.md` y los ADR vigentes; §11 dice qué ADR cambiarían.
+> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). El PCB de la simple está dibujado (§4.0); falta el de la sofisticada. Queda abierta la batería (CP-41), que no frena el pedido. `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
 >
 > **Fuente única.** Este documento manda sobre la página interactiva (https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N, con esquemáticos por bloques, planos y listas para tildar; es privada, y para que la abra otro hay que compartirla desde su menú Share). Si algo cambia, se corrige primero acá. Reemplaza el diseño de `placa_v2_propuesta.md` (2026-11-27), que queda como historia.
 
@@ -15,7 +15,7 @@
 | | **Simple** | **Sofisticada** |
 |---|---|---|
 | Qué es | Pico 2 W + placa base | Todo en una placa |
-| Tamaño estimado | ≈ 51 × 36 × 7 mm | ≈ 32 × 42 × 6,5 mm |
+| Tamaño | **55,5 × 42** × 7 mm (PCB dibujado, §4.0) | ≈ 32 × 42 × 6,5 mm (estimado) |
 | Micro, reloj, memoria, radio, USB | Vienen hechos en el Pico 2 W | Sueltos, copiados del diseño mínimo del RP2350B de Raspberry Pi (§5.5) |
 | 4 FSR | 3 entradas analógicas + una llave para el 4º (ADR-041) | 4 entradas directas (RP2350B) |
 | Memoria | 4 MB (la prueba B1 del plan dice si alcanzan para el OTA A/B) | 16 MB |
@@ -51,7 +51,7 @@ Todos laterales: el cable sale paralelo a la placa. Los mismos en las dos versio
 
 | Conector | Para qué | Pin 1 | Pin 2 | Tipo (LCSC) |
 |---|---|---|---|---|
-| J1 | Cargar y programar | — | — | USB-C de 16 pines (C2765186) |
+| J1 | Cargar y programar | — | — | USB-C de 16 pines HRO TYPE-C-31-M-12 (C165948) |
 | J2 | Batería | + | − | JST-PH 2 pines, entrada lateral (clon XY, C54582899) |
 | J3 | FSR punta | 3,3 V | señal | JST-SH 2 pines, entrada lateral (C160402) |
 | J4 | FSR talón | 3,3 V | señal | ídem |
@@ -80,9 +80,9 @@ USB-C ─► VBUS_USB ─┬─► U4 MCP73831 ─► VBAT ◄─ Q3 ◄─ J2 b
 
 - **Con USB:** el equipo funciona del USB y la batería carga aparte, sin el consumo del micro encima: así la carga termina bien. Q1 queda abierto (su gate está en 5 V).
 - **Sin USB:** Q1 conecta la batería a VSYS casi sin pérdida. En la simple, el Pico ya trae las resistencias que bajan su VBUS a 0 V; en la sofisticada lo hace R20. Es el circuito de la figura 10 del datasheet del Pico 2 W, con el mismo transistor (DMG2305UX).
-- **Carga:** MCP73831T-2ACI/OT (4,20 V), con R6 = 4,7 kΩ → unos 213 mA (I = 1000 / R6 en kΩ). Va bien para celdas de 450 mAh en adelante; con la celda definida (decisión 1 de CP-39) se ajusta R6. La luz roja (LED1) se prende mientras carga. Sin batería y con USB, la luz suele titilar: el MCP73831 busca una celda que no está.
+- **Carga:** MCP73831T-2ACI/OT (4,20 V), con R6 = 4,7 kΩ → unos 213 mA (I = 1000 / R6 en kΩ). Va bien para celdas de 450 mAh en adelante, así que la elección de la celda (CP-41) no frena el pedido; si se eligiera una más chica, se cambia R6. La luz roja (LED1) se prende mientras carga. Sin batería y con USB, la luz suele titilar: el MCP73831 busca una celda que no está.
 - **Batería al revés:** Q3, un P-FET igual a Q1 puesto al revés, no conduce y no se quema nada. Bien puesta, conduce casi sin pérdida, también para cargar. Si además está enchufado el USB, el cargador ve una celda casi vacía y entra en precarga, con una corriente baja (el 10 % de la programada en la variante 2ACI: falta confirmarlo en la tabla de variantes del datasheet), que Q3 disipa sin problema.
-- **Motor:** se alimenta de VSYS, fuera del 3,3 V de los sensores, como hoy (`esquema_alimentacion.md`).
+- **Motor:** se alimenta de VSYS, fuera del 3,3 V de los sensores, como fija `esquema_alimentacion.md` (en el banco andaba a 3,3 V: §3.6).
 - **El 3,3 V de los sensores:** en la simple, el del Pico (pin 36); en la sofisticada, el del AP2112K. Los FSR y el ADC usan el mismo riel, así que la lectura es ratiométrica.
 
 ### 3.3 Encendido
@@ -122,13 +122,30 @@ Los cables: fino y flexible (28 AWG de silicona, por ejemplo), trenzado de a dos
 
 ### 3.6 Motor
 
-Transistor NPN **MMBT2222A** en GP18 (PWM), con 1 kΩ en la base y un diodo flyback **B5819W** en paralelo con el motor, que protege al transistor del pico de tensión que devuelve el motor al cortarse. El motor recibe VSYS: hasta 4,2 V de la batería y unos 4,4–4,7 V con el USB. Si es de 3 V nominales, el firmware limita el PWM (CP-01, ítem 9 del checklist).
+Transistor NPN **MMBT2222A** en GP18 (PWM), con 1 kΩ en la base y un diodo flyback **B5819W** en paralelo con el motor, que protege al transistor del pico de tensión que devuelve el motor al cortarse. El motor es un vibrador de moneda de dos cables (ERM) y en el banco andaba a 3,3 V, con el transistor modulando la intensidad (Tobías, 2026-12-18). En la placa recibe VSYS: hasta 4,2 V de la batería y unos 4,4–4,7 V con el USB. Para que vibre como en el banco, **el firmware limita el PWM a un promedio de ~3,3 V**: con la lectura de VSYS (GP29), el ciclo útil es 3,3 / VSYS (≈ 79 % con la batería llena); sin esa lectura, alcanza un tope fijo de ~79 %, porque con el USB enchufado nadie camina. **Alternativa:** alimentarlo del 3,3 V, como en el banco, cambia sólo dos pads (J7 pin 1 y el cátodo de D2); a cambio, la corriente del motor pasa por el regulador del Pico y por el riel de los FSR y del ADC, que es lo que `esquema_alimentacion.md` prohíbe.
 
 ### 3.7 Lado de la plantilla (CP-40)
 
 **JP1**, un puente de soldadura entre **GP17** y GND, deja lista la opción (c) de CP-40 sin costo: el firmware lo lee con la resistencia interna del pin (abierto = 1, cerrado = 0). Qué valor es cada lado lo fija CP-40. Si Juan elige otra opción, el puente queda sin usar.
 
 ## 4. Versión simple: Pico 2 W + placa base
+
+### 4.0 El PCB (dibujado el 2026-12-18)
+
+Está en `hardware/placa_v2_simple/` (KiCad 10), con las salidas para JLCPCB en `fabricacion/`. Lo que quedó al dibujarlo:
+
+| Tema | Cómo quedó | Por qué |
+|---|---|---|
+| Tamaño | **55,5 × 42 mm**, 1,6 mm de espesor | El Pico ocupa 51 × 21 mm; debajo va una franja de 12 mm con las piezas y, en el borde, los conectores. Es algo más que lo estimado (≈ 51 × 36) para que todo entre en 2 capas: Tobías prefirió un poco más de placa antes que más capas. |
+| Capas | **2**: arriba, las piezas y la mayoría de las pistas; abajo, las pistas que cruzan; las dos con relleno de masa, unidas por vías | Lo más simple y barato de fabricar. |
+| Conectores | Abajo, de izquierda a derecha: J3 punta, J4 talón, J5 medial, J6 lateral, J8 interruptor, J2 batería y J1 USB-C en la esquina. En el borde izquierdo, J7 motor | El motor pasó al costado para dejarle la esquina derecha al USB-C, a la batería y al cargador. |
+| USB-C | HRO TYPE-C-31-M-12 (C165948); D+ y D− suben por el borde derecho hasta TP3 y TP2 del Pico, sin cambiar de capa | KiCad trae su huella exacta y JLCPCB lo arma de una cara. |
+| Agujeros | Tres M2: dos en la huella del Pico (sus agujeros del lado del USB, así un tornillo sujeta las dos placas) y H1 en la esquina de la antena, con tornillo de nylon | Los otros dos agujeros del Pico quedan sobre el recorte de la antena. |
+| Antena | Recorte de 14,2 × 9 mm abierto al borde, y las zonas sin cobre de la huella del Pico | Datasheet del Pico 2 W §2.2.1. |
+| Pads | TP1 (BOOT) y TP2 (RUN) en la franja de piezas, al alcance; JP1 (lado) cerca del pin 22 | Se llega a los tres con la placa armada. |
+| Pistas | 0,2 mm las señales, 0,25 mm AGND y 0,4 mm la potencia; vías de 0,6/0,3 mm | Los pads del IMU y del USB-C van cada 0,5 mm. |
+| Serigrafía | El nombre de cada conector, «+» en J7 y J2, BOOT, RUN y LADO; atrás, el título y la guía de conectores | §3.1. |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-18). BOM de 23 líneas y CPL de 39 piezas | Las pistas las trazó un ruteador automático (`hardware/placa_v2_simple/generador/`). |
 
 ### 4.1 Pines del Pico 2 W
 
@@ -173,7 +190,7 @@ Stock en JLCPCB del 2026-12-10; se vuelve a mirar al pedir. «Extendida» = piez
 | Q2 | NPN | MMBT2222A | SOT-23 | C8512 | básica | 602.994 |
 | D1, D2 | Schottky 1 A, 40 V | B5819W | SOD-123 | C8598 | básica | 1.738.152 |
 | LED1 | LED rojo | KT-0603R | 0603 | C2286 | básica | 9.822.861 |
-| J1 | USB-C 16 pines | TYPE-C 16PIN 2MD(073) | SMD | C2765186 | extendida | 1.067.666 |
+| J1 | USB-C 16 pines | HRO TYPE-C-31-M-12 | SMD (patas de la carcasa pasantes) | C165948 | extendida | 189.492 |
 | J2 | JST-PH 2 pines lateral | XY-S2B-PH-SM4-TB | SMD | C54582899 | extendida | 3876 |
 | J3–J8 | JST-SH 2 pines lateral | SM02B-SRSS-TB | SMD | C160402 | extendida | 153.484 |
 | R1–R4 | 10 kΩ | 0402WGF1002TCE | 0402 | C25744 | básica | 32,8 M |
@@ -184,8 +201,8 @@ Stock en JLCPCB del 2026-12-10; se vuelve a mirar al pedir. «Extendida» = piez
 | C1, C2 | 4,7 µF 16 V | CL10A475KO8NNNC | 0603 | C19666 | básica | 4,0 M |
 | C3–C10 | 100 nF | CL05B104KO5NNNC | 0402 | C1525 | básica | 38 M |
 | JP1 | Puente de soldadura | — | 2 pads | — | — | — |
-| BOOT, RUN | Pads de programación | — | pads | — | — | — |
-| H1–H4 | Agujeros M2 (2,2 mm, sin cobre) | — | — | — | — | — |
+| TP1, TP2 | Pads BOOT y RUN (programación) | — | pads de 1,5 mm | — | — | — |
+| H1 | Agujero M2 (2,2 mm, sin cobre), en la esquina de la antena; los otros dos están en la huella del Pico | — | — | — | — | — |
 
 C3 y C4 son del IMU; C5, de U3; C6–C9, de los FSR (punta, talón, medial, lateral); C10, de EN. **7 tipos de piezas extendidas** más el Pico 2 W.
 
@@ -226,7 +243,7 @@ C3 y C4 son del IMU; C5, de U3; C6–C9, de los FSR (punta, talón, medial, late
 
 - **Huella del Pico:** la de la figura 5 de su datasheet (§2.2), con los pads de TP1, TP2, TP3 y TP6 y los 4 pads de masa para la carcasa del micro-USB. La pasta va **163 % más grande** que la huella (figura 6). Debajo de TP4 y TP5, sin cobre.
 - **Antena:** la placa base lleva un **recorte de 14 × 9 mm** bajo la antena del Pico, en el borde (§2.2.1). Nada cerca de la antena en ninguna dirección; masa a los costados mejora un poco.
-- **Montaje:** H1 y H2 coinciden con los dos agujeros del Pico del lado del USB, así un tornillo sujeta las dos placas. Los dos del lado de la antena quedan sobre el recorte.
+- **Montaje:** tres agujeros M2. Dos están en la huella del Pico y coinciden con sus agujeros del lado del USB, así un tornillo sujeta las dos placas; el tercero, H1, va en la esquina de la antena, con tornillo de nylon. Los dos agujeros del Pico del lado de la antena quedan sobre el recorte.
 - **USB-C con datos:** D+ y D− van a TP3 y TP2, como permite el datasheet (§2.1). No se enchufan los dos USB a la vez: comparten las líneas de datos. D1 impide que el micro-USB del Pico alimente al cargador o devuelva 5 V por el USB-C.
 - **Aviso de USB:** el Pico lo lee en WL_GPIO2 con un divisor de 10 kΩ y 10 kΩ desde su VBUS. Por D1, ese VBUS queda unos 0,3 V por debajo del USB (~2,35 V en el pin en vez de 2,5 V). Hay que verificar en el banco que se lea bien; si no, se puentea D1.
 - **Llave del 4º FSR:** con los 100 nF de cada entrada, el cambio de canal es inmediato (la llave tiene unos ohms). Igual se valida en el punto 11 del backlog, como pide ADR-041.
@@ -279,7 +296,7 @@ La radio va en los mismos pines que en el Pico 2 W (tabla 1 del datasheet del RM
 | D1, D2 | Schottky 1 A, 40 V | B5819W | SOD-123 | C8598 | básica | 1.738.152 |
 | LED1 | LED rojo (carga) | KT-0603R | 0603 | C2286 | básica | 9.822.861 |
 | LED2 | LED verde amarillento (encendido) | KT-0603YG | 0603 | C2289 | extendida | 97.976 |
-| J1 | USB-C 16 pines | TYPE-C 16PIN 2MD(073) | SMD | C2765186 | extendida | 1.067.666 |
+| J1 | USB-C 16 pines | HRO TYPE-C-31-M-12 | SMD (patas de la carcasa pasantes) | C165948 | extendida | 189.492 |
 | J2 | JST-PH 2 pines lateral | XY-S2B-PH-SM4-TB | SMD | C54582899 | extendida | 3876 |
 | J3–J8 | JST-SH 2 pines lateral | SM02B-SRSS-TB | SMD | C160402 | extendida | 153.484 |
 | R1–R4, R18, R24, R25 | 10 kΩ | 0402WGF1002TCE | 0402 | C25744 | básica | 32,8 M |
@@ -413,7 +430,7 @@ Se revisaron las dos versiones contra los datasheets del Pico 2 W, el RM2, el IC
 - **Batería:** a J2. Si se enchufa al revés, no prende y no se quema nada.
 - **La carcasa** (la hacen ustedes):
   - de plástico, sin metal cerca de la antena, y con la batería lejos de ella;
-  - cuatro tornillos M2 con separadores; los que quedan cerca de la antena, de nylon;
+  - tres tornillos M2 en la simple y cuatro en la sofisticada, con separadores; los que quedan cerca de la antena, de nylon;
   - el USB-C a la vista y ventanitas para las luces;
   - los cables sujetos a la entrada: las fichas JST-SH traban sólo por fricción;
   - el interruptor donde se alcance fácil.
@@ -427,6 +444,8 @@ Las dos se pueden pedir **armadas completas** por jlcpcb.com (sitio en inglés, 
 3. **Revisión y pago.** JLCPCB revisa los archivos (DFM) y cotiza. El armado cobra 8 USD de puesta en marcha, 1,50 USD de stencil, 0,0017 USD por soldadura y 3 USD por cada tipo de pieza extendida (7 en la simple, 13 en la sofisticada), más las piezas.
 4. **Entrega en China.** Con dirección en China continental se cobra un 8 % de IVA sobre la mercadería; la misma política incluye el retiro en persona (*self-pickup*), que se elige al pagar.
 
+**Cantidades (Tobías, 2026-12-18): al menos 6 simples y 4 sofisticadas.** Con tres placas por equipo (dos plantillas y la cintura), las 6 simples arman dos equipos y las 4 sofisticadas uno, con una de repuesto. Hacen falta 6 Pico 2 W y 4 RM2 por compra global (uno más de cada uno cubre una pieza que se pierda en el armado). JLCPCB fabrica las placas por cantidades fijas y puede armar menos de las que fabrica: la cantidad exacta de placas se ve al cotizar.
+
 El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10). Lo más justo: el ICM-45686 (823), la bobina AOTA (457) y el clon del JST-PH (3876). Se mira de nuevo antes de pagar.
 
 ## 10. Paso al PCB: qué queda listo
@@ -437,7 +456,7 @@ El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10)
   - el diseño mínimo del RP2350 en KiCad: https://datasheets.raspberrypi.com/rp2350/Minimal-KiCAD.zip (de ahí salen el símbolo y la huella del RP2350B, y el circuito y el layout del núcleo y del cristal);
   - el símbolo y la huella del RM2 para KiCad, de la página de archivos de diseño del RM2 en pip.raspberrypi.com;
   - la huella del Pico 2 W: se dibuja desde la figura 5 de su datasheet (o se parte de una huella del Pico y se le agregan TP1, TP2, TP3, TP6 y los pads de la carcasa del USB), y se controla contra esa figura;
-  - para las piezas que no trae KiCad (USB-C C2765186, clon del JST-PH, ICM-45686, bobina AOTA), la huella del fabricante o la de LCSC, controlada contra el datasheet.
+  - para las piezas que no trae KiCad (clon del JST-PH, ICM-45686, bobina AOTA), la huella del fabricante o la de LCSC, controlada contra el datasheet. El USB-C pasó a ser el HRO TYPE-C-31-M-12 (C165948), que KiCad trae con su huella exacta (2026-12-13).
 - **Huellas de KiCad que sirven tal cual:** JST SH SM02B-SRSS-TB y JST PH S2B-PH-SM4-TB horizontales, cristal ABM8 de 3,2 × 2,5, WSON-8 de 6 × 5, SOT-23, SOT-23-5, SOT-23-6, SOD-123, 0402 y 0603.
 - **Cada pieza lleva su código de LCSC** en un campo del símbolo, para generar la BOM de JLCPCB.
 - **Reglas de JLCPCB (armado económico):** piezas de una sola cara; nada más chico que 0402; QFN de 0,4 mm de paso, sí; placa de al menos 10 × 10 mm; 2 a 50 unidades; sin medios agujeros (*castellated*) en nuestra placa.
@@ -447,12 +466,14 @@ El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10)
 
 ## 11. Decisiones con Juan
 
-1. **Aprobar las dos versiones (CP-39).** Si se aprueban, cambian:
+**Juan dio el OK el 2026-12-18 (ADR-066).** Los puntos 1 a 3 quedaron así; 4 a 6 siguen como se plantearon.
+
+1. **Aprobar las dos versiones (CP-39): aprobadas.** Cambian:
    - **ADR-035:** el interruptor accesible en EN, en las tres unidades (ADR-035 ponía un slide switch en serie sólo en la cintura y nada en la plantilla), y la batería con ficha en lugar de soldada;
    - **ADR-026 y ADR-030:** el ICM-45686 reemplaza al MPU-6050, con su interrupción en GP22;
    - **ADR-041:** en la sofisticada, los 4 FSR sin llave.
-2. **Las decisiones de CP-39 que esta propuesta responde:** (2) ICM-45686 por I²C; (3) las dos variantes: Pico 2 W (RP2350A) con llave y RP2350B directo; (4) interruptor en EN; (5) USB-C; (6) sin PSRAM; (7) ERM con NPN, como hoy; (8) una placa para las tres unidades. **Sigue abierta la (1):** dónde van la electrónica y la celda, que fija R6.
-3. **Motor (CP-01):** tipo y tensión nominal del de hoy.
+2. **Las decisiones de CP-39 que esta propuesta responde:** (2) ICM-45686 por I²C; (3) las dos variantes: Pico 2 W (RP2350A) con llave y RP2350B directo; (4) interruptor en EN; (5) USB-C; (6) sin PSRAM; (7) ERM con NPN, como hoy; (8) una placa para las tres unidades. **Sigue abierta la (1):** dónde van la electrónica y la celda, ahora CP-41 (no frena el pedido: R6 sirve desde 450 mAh).
+3. **Motor (CP-01, resuelta):** vibrador de moneda de dos cables (ERM), que en el banco andaba a 3,3 V; en la placa va desde VSYS y el firmware limita el PWM (§3.6).
 4. **Lado (CP-40):** JP1 deja lista la opción (c).
 5. **Estado de la carga:** el firmware sabe si hay USB (aviso de USB), pero no si la carga terminó: eso lo muestra la luz roja. El ítem 5 del checklist pedía la señal del cargador en un GPIO. Si hace falta, se agrega con un divisor.
 6. **Corte por baja tensión en ~3,5 V** (pendiente A).
@@ -478,7 +499,7 @@ Las de LCSC muestran la pieza sobre una grilla de 1 mm. Están en `img/placa_v2/
 | **B5819W** (D1, D2) | <img src="img/placa_v2/schottky-b5819w.jpg" width="120" alt="B5819W"> | [LCSC C8598](https://www.lcsc.com/product-detail/C8598.html) |
 | **KT-0603R** (LED1) | <img src="img/placa_v2/led-0603.jpg" width="120" alt="LED rojo 0603"> | [LCSC C2286](https://www.lcsc.com/product-detail/C2286.html) |
 | **KT-0603YG** (sofisticada, LED2) | <img src="img/placa_v2/led-0603-verde.jpg" width="120" alt="LED verde 0603"> | [LCSC C2289](https://www.lcsc.com/product-detail/C2289.html) |
-| **USB-C 16 pines** (J1) | <img src="img/placa_v2/usb-c-16p.jpg" width="120" alt="USB-C"> | [LCSC C2765186](https://www.lcsc.com/product-detail/C2765186.html) |
+| **USB-C 16 pines** (J1; la foto es de un modelo equivalente) | <img src="img/placa_v2/usb-c-16p.jpg" width="120" alt="USB-C"> | [LCSC C165948](https://www.lcsc.com/product-detail/C165948.html) (el elegido) |
 | **XY-S2B-PH-SM4-TB** (J2) | <img src="img/placa_v2/jst-ph-clon.jpg" width="120" alt="JST-PH clon"> | [LCSC C54582899](https://www.lcsc.com/product-detail/C54582899.html) |
 | **SM02B-SRSS-TB** (J3–J8) | <img src="img/placa_v2/jst-sh-2p.jpg" width="120" alt="JST-SH 2 pines"> | [LCSC C160402](https://www.lcsc.com/product-detail/C160402.html) |
 | **Resistencias 0402** | <img src="img/placa_v2/resistencia-0402.jpg" width="120" alt="Resistencia 0402"> | [LCSC C25744](https://www.lcsc.com/product-detail/C25744.html) |
