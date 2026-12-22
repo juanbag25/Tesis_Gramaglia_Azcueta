@@ -1,0 +1,4 @@
+(version 1)
+(rule "Nucleo del RP2350: geometria del diseno minimo de Raspberry Pi"
+  (constraint clearance (min 0.12mm))
+  (condition "A.NetName == '/VREG_LX' || B.NetName == '/VREG_LX' || (A.NetName == '/1V1' && B.NetName == '/3V3') || (A.NetName == '/3V3' && B.NetName == '/1V1')"))

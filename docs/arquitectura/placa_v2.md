@@ -6,7 +6,7 @@
 >
 > Las dos usan los mismos conectores, cables, batería e interruptor, y corren el mismo firmware con un archivo de placa distinto.
 >
-> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). El PCB de la simple está dibujado (§4.0); falta el de la sofisticada. Queda abierta la batería (CP-41), que no frena el pedido. `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
+> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0). Queda abierta la batería (CP-41), que no frena el pedido. `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
 >
 > **Fuente única.** Este documento manda sobre la página interactiva (https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N, con esquemáticos por bloques, planos y listas para tildar; es privada, y para que la abra otro hay que compartirla desde su menú Share). Si algo cambia, se corrige primero acá. Reemplaza el diseño de `placa_v2_propuesta.md` (2026-11-27), que queda como historia.
 
@@ -15,7 +15,7 @@
 | | **Simple** | **Sofisticada** |
 |---|---|---|
 | Qué es | Pico 2 W + placa base | Todo en una placa |
-| Tamaño | **55,5 × 42** × 7 mm (PCB dibujado, §4.0) | ≈ 32 × 42 × 6,5 mm (estimado) |
+| Tamaño | **55,5 × 42** × 7 mm (PCB dibujado, §4.0) | **42 × 48** × 6,5 mm (PCB dibujado, §5.0) |
 | Micro, reloj, memoria, radio, USB | Vienen hechos en el Pico 2 W | Sueltos, copiados del diseño mínimo del RP2350B de Raspberry Pi (§5.5) |
 | 4 FSR | 3 entradas analógicas + una llave para el 4º (ADR-041) | 4 entradas directas (RP2350B) |
 | Memoria | 4 MB (la prueba B1 del plan dice si alcanzan para el OTA A/B) | 16 MB |
@@ -250,6 +250,25 @@ C3 y C4 son del IMU; C5, de U3; C6–C9, de los FSR (punta, talón, medial, late
 
 ## 5. Versión sofisticada: RP2350B + RM2
 
+**Estado (2026-12-22):** esquemático y PCB listos, en `hardware/placa_v2_sofisticada/` (§5.0).
+
+### 5.0 El PCB (dibujado el 2026-12-22)
+
+Está en `hardware/placa_v2_sofisticada/` (KiCad 10), con las salidas para JLCPCB en `fabricacion/`. Lo que quedó al dibujarlo:
+
+| Tema | Cómo quedó | Por qué |
+|---|---|---|
+| Tamaño | **42 × 48 mm**, 1,0 mm de espesor | Más que lo estimado (≈ 32 × 42): la antena del RM2 pide una franja sin cobre de 35,5 mm a lo largo de un borde, y los ocho conectores necesitan borde. |
+| Capas | **4**: arriba piezas y pistas; In1, plano de masa entero; In2, plano de 3,3 V; abajo, pistas | Con los dos planos, cada pin de alimentación baja por una vía corta y las señales tienen masa continua debajo. |
+| Núcleo | El regulador (bobina, sus tres capacitores de 4,7 µF y la resistencia de 33 Ω), las resistencias del USB y el capacitor de QSPI/OTP **copiados del diseño mínimo de Raspberry Pi**: piezas, zonas de cobre, pistas y vías, en la misma posición respecto del pin 61. C5 y C6 usan su 0402 «ancho», con los pads más separados: entre ellos pasa el cobre de VREG_LX | El lado de arriba del QFN tiene los mismos pines, en el mismo orden, en el RP2350A del diseño mínimo y en el B. La guía pide no apartarse de ese layout. |
+| Alimentación del micro | Cada IOVDD baja por una pista corta hacia adentro del QFN y una vía al plano de 3,3 V; los DVDD, igual, a la red de 1,1 V que viene del regulador | Así los pines de señal salen libres hacia afuera. |
+| Radio | RM2 abajo a la izquierda, con la antena hacia el borde de abajo; la zona sin cobre de su huella es una regla del DRC | Sus pads de SPI quedan mirando al micro. |
+| Conectores | Arriba, el USB-C. A la derecha, la batería y los cuatro FSR, de arriba abajo lateral, medial, talón y punta (el orden de los pines del ADC), con sus divisores en escalera. A la izquierda, interruptor y motor | Las pistas de los FSR no se cruzan. |
+| Agujeros | Tres M2: dos arriba en las esquinas y uno a la izquierda | Abajo está la franja de la antena. |
+| Pads | SWD en fila (IO, CK, GND, RUN) debajo del micro, a la derecha de la radio; BOOT arriba a la izquierda; JP1 (lado) a la izquierda | Se llega con la placa armada. |
+| Pistas | 0,15 mm las señales, 0,3–0,4 mm la potencia; vías de 0,45/0,2 mm (las del núcleo, 0,6/0,25 como en el diseño mínimo). Separación de 0,15 mm, salvo 0,12 mm dentro del bloque copiado (VREG_LX, 1V1 y 3V3), con una regla propia del DRC | Pines del QFN cada 0,4 mm; JLCPCB fabrica 4 capas con 0,09 mm. |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-22). BOM de 38 líneas (el RM2, por su número de fabricante) y CPL de 84 piezas | Las pistas las trazó el ruteador automático del generador. |
+
 ### 5.1 Pines del RP2350B
 
 | GPIO | Función | Conexión |
@@ -276,7 +295,7 @@ La radio va en los mismos pines que en el Pico 2 W (tabla 1 del datasheet del RM
 - **Alimentación:** Vin (pad 16) y VDDIO (pad 14) a 3V3, con C23 (10 µF) y C24 (100 nF) cerca. El RM2 pide 3,0–4,8 V y rinde menos debajo de 3,2 V: por eso va del 3,3 V regulado y no directo de la celda.
 - **GPIO0 (pad 8):** luz de encendido (LED2, por R26), el mismo pin que usa la luz del Pico 2 W.
 - **GPIO2 (pad 17):** aviso de USB, con el mismo divisor que el Pico 2 W (R24 y R25, 10 kΩ y 10 kΩ desde VBUS_USB).
-- **Masas y el resto de los pads:** según la tabla de pads del datasheet del RM2 y su símbolo para KiCad.
+- **Masas y el resto de los pads:** pads 1, 4, 7, 11, 15 y 21 a masa; 2, 18 (GPIO1), 19 y 20 sin conectar (tabla 2 del datasheet RP-008943-DS-7). Símbolo y huella: los de Raspberry Pi (RP-008966-DP-1), con la zona sin cobre de la antena agregada como regla del DRC.
 - **Antena:** al borde de la placa, con la zona sin metal de su datasheet (§2.4, figura 6), sin cobre en ninguna capa.
 
 ### 5.3 Lista de materiales
@@ -318,7 +337,7 @@ La radio va en los mismos pines que en el Pico 2 W (tabla 1 del datasheet del RM
 | C26 | 1 µF | CL05A105KA5NQNC | 0402 | C52923 | básica | 13,3 M |
 | TP1–TP5 | Pads SWDIO, SWCLK, GND, RUN, BOOT | — | pads | — | — | — |
 | JP1 | Puente de soldadura | — | 2 pads | — | — | — |
-| H1–H4 | Agujeros M2 (2,2 mm, sin cobre) | — | — | — | — | — |
+| H1–H3 | Agujeros M2 (2,2 mm, sin cobre) | — | — | — | — | — |
 
 Dónde va cada capacitor: C3/C4 cristal · C5 VREG_VIN · C6 salida del regulador del núcleo (DVDD) · C7 filtro de VREG_AVDD (con R12) · C8–C21 desacople de U1 y U2 · C22 ADC_AVDD · C23/C24 radio · C25 entrada de U5 (VSYS) · C26/C27 salida de U5 · C28 VBAT_S · C29 EN · C30/C31 IMU · C32–C35 FSR. **13 tipos de piezas extendidas** más el RM2.
 
@@ -355,7 +374,7 @@ Dónde va cada capacitor: C3/C4 cristal · C5 VREG_VIN · C6 salida del regulado
 
 ### 5.5 Notas de diseño
 
-- **Se copia el diseño mínimo del RP2350B** que publica Raspberry Pi para KiCad (*Hardware design with RP2350*, §2–§5):
+- **Se copia el diseño mínimo** que publica Raspberry Pi para KiCad (*Hardware design with RP2350*, §2–§5). El que publica es del **RP2350A** (QFN-60), pero los pines del lado de arriba, desde la esquina derecha (regulador, USB y memoria), siguen el mismo orden en el B: su layout se traslada respecto de esa esquina.
   - **Regulador del núcleo:** L1 = AOTA-B201610S3R3-101-T **orientada por su punto**, C5–C7 de 4,7 µF y R12 de 33 Ω, con su layout. La guía advierte que con otra bobina, o con ésta al revés, el regulador anda peor, y que apartarse de su layout es «a tu propio riesgo».
   - **Cristal:** ABM8-272-T3 con 15 pF a cada lado y 1 kΩ en serie, pistas lo más cortas posible. Raspberry Pi lo ajustó para **IOVDD = 3,3 V**: con menos tensión puede no arrancar.
   - **Memoria:** la misma W25Q128JV, en WSON-8 en lugar de SOIC-8. QSPI_SS lleva 1 kΩ al pad BOOT; el pull-up de 10 kΩ, que la guía marca como «no montar» con esta memoria, no se pone.
@@ -430,7 +449,7 @@ Se revisaron las dos versiones contra los datasheets del Pico 2 W, el RM2, el IC
 - **Batería:** a J2. Si se enchufa al revés, no prende y no se quema nada.
 - **La carcasa** (la hacen ustedes):
   - de plástico, sin metal cerca de la antena, y con la batería lejos de ella;
-  - tres tornillos M2 en la simple y cuatro en la sofisticada, con separadores; los que quedan cerca de la antena, de nylon;
+  - tres tornillos M2 en cada una, con separadores; los que quedan cerca de la antena, de nylon;
   - el USB-C a la vista y ventanitas para las luces;
   - los cables sujetos a la entrada: las fichas JST-SH traban sólo por fricción;
   - el interruptor donde se alcance fácil.
@@ -452,7 +471,7 @@ El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10)
 
 - **Herramienta:** KiCad 10 (instalado en la computadora de Tobías).
 - **Carpeta:** `hardware/`, un proyecto por placa: `hardware/placa_v2_simple/` y `hardware/placa_v2_sofisticada/` (ver `hardware/README.md`). El `.gitignore` ya ignora los respaldos y la caché de KiCad y deja versionar la BOM y el CPL.
-- **Archivos de referencia a bajar** (se piden al empezar el PCB):
+- **Archivos de referencia** (bajados el 2026-12-18; lo que se usa quedó en `hardware/bibliotecas/fuentes/`, con su origen):
   - el diseño mínimo del RP2350 en KiCad: https://datasheets.raspberrypi.com/rp2350/Minimal-KiCAD.zip (de ahí salen el símbolo y la huella del RP2350B, y el circuito y el layout del núcleo y del cristal);
   - el símbolo y la huella del RM2 para KiCad, de la página de archivos de diseño del RM2 en pip.raspberrypi.com;
   - la huella del Pico 2 W: se dibuja desde la figura 5 de su datasheet (o se parte de una huella del Pico y se le agregan TP1, TP2, TP3, TP6 y los pads de la carcasa del USB), y se controla contra esa figura;

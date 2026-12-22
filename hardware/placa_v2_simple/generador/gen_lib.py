@@ -1,4 +1,5 @@
-"""Genera la biblioteca propia del proyecto: 3 símbolos y la huella del Pico 2 W (corre con el python de KiCad)."""
+"""Genera la biblioteca propia del proyecto (corre con el python de KiCad): símbolos del Pico 2 W, el ICM-45686, la
+llave y el RM2; huellas del Pico 2 W, del RM2 y de la bobina del RP2350 (estas dos, de `fuentes/`)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sexp
@@ -94,9 +95,99 @@ def mux():
 def escribir_simbolos():
     os.makedirs(BIB, exist_ok=True)
     lib = [S("kicad_symbol_lib"), [S("version"), 20251024], [S("generator"), "placa_v2"], [S("generator_version"), "10.0"],
-           pico(), icm(), mux()]
+           pico(), icm(), mux(), rm2()]
     with open(os.path.join(BIB, "placa_v2.kicad_sym"), "w", encoding="utf-8", newline="\n") as f:
         f.write(sexp.dump(lib) + "\n")
+
+
+FUENTES = os.path.join(BIB, "fuentes")
+DS_RM2 = ("https://pip-assets.raspberrypi.com/categories/1216-raspberry-pi-radio-module-2/documents/"
+          "RP-008943-DS-7-Radio%20Module%202%20Datasheet.pdf")
+CAPAS_COBRE = ["F.Cu", "B.Cu"] + ["In%d.Cu" % i for i in range(1, 31)]
+
+
+def rm2():
+    """Símbolo del RM2: el que publica Raspberry Pi (RP-008966-DP-1), con nombre, huella y datasheet propios."""
+    s = sexp.flatten("RPI_RMC20452T", sexp.load_symbol_lib(os.path.join(FUENTES, "RPI_RMC20452T.kicad_sym")))
+    s[1] = "RM2"
+    valores = {"Reference": "U", "Value": "RM2", "Footprint": "placa_v2:RaspberryPi_RM2", "Datasheet": DS_RM2,
+               "Description": "Radio Raspberry Pi RM2 (RMC20452T, CYW43439): Wi-Fi y Bluetooth con antena propia",
+               "ki_fp_filters": "*RM2*"}
+    for x in s:
+        if isinstance(x, list) and x and x[0] == "property" and x[1] in valores:
+            x[2] = valores[x[1]]
+        if isinstance(x, list) and x and x[0] == "symbol":
+            x[1] = x[1].replace("RPI_RMC20452T_", "RM2_", 1)
+    return s
+
+
+def _descr(fp, texto):
+    for x in fp:
+        if isinstance(x, list) and x and x[0] == "descr":
+            x[1] = texto
+            return
+    fp.insert(2, [S("descr"), texto])
+
+
+def escribir_huellas_extra():
+    """RM2 con su zona sin cobre como regla (en el original es sólo un dibujo) y la bobina del diseño mínimo."""
+    pretty = os.path.join(BIB, "placa_v2.pretty")
+    fp = sexp.parse(open(os.path.join(FUENTES, "rpi_rmc20452t.kicad_mod"), encoding="utf-8").read())
+    fp[1] = "RaspberryPi_RM2"
+    _descr(fp, "Radio Raspberry Pi RM2 (RMC20452T). Huella de Raspberry Pi (RP-008966-DP-1), controlada contra la "
+               "figura 6 de su datasheet (RP-008943-DS-7). Se le agregó la zona sin cobre de la antena como regla: "
+               "35,5 x 20 mm, sobre los pads 1 y 21.")
+    zona = [S("zone"), [S("layers")] + CAPAS_COBRE, [S("name"), "RF Keep Out RM2"], [S("hatch"), S("full"), 0.5],
+            [S("connect_pads"), [S("clearance"), 0]], [S("min_thickness"), 0.254],
+            [S("keepout"), [S("tracks"), S("not_allowed")], [S("vias"), S("not_allowed")],
+             [S("pads"), S("not_allowed")], [S("copperpour"), S("not_allowed")], [S("footprints"), S("not_allowed")]],
+            [S("placement"), [S("enabled"), S("no")], [S("sheetname"), ""]],
+            [S("fill"), [S("thermal_gap"), 0.508], [S("thermal_bridge_width"), 0.508], [S("island_removal_mode"), 0]],
+            [S("polygon"), [S("pts"), [S("xy"), -17.75, -23.25], [S("xy"), 17.75, -23.25], [S("xy"), 17.75, -3.25],
+                                    [S("xy"), -17.75, -3.25]]]]
+    k = max(i for i, x in enumerate(fp) if isinstance(x, list) and x and x[0] == "pad")
+    fp.insert(k + 1, zona)
+    # el texto "REF**" de la serigrafía repite la referencia (y es más fino que lo que acepta JLCPCB): afuera
+    fp = [x for x in fp if not (isinstance(x, list) and x and x[0] == "fp_text" and len(x) > 2 and x[2] == "REF**")]
+    with open(os.path.join(pretty, "RaspberryPi_RM2.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(sexp.dump(fp) + "\n")
+
+    fp = sexp.parse(open(os.path.join(FUENTES, "abracon_aota-b201610s3r3-101-t.kicad_mod"), encoding="utf-8").read())
+    fp[1] = "L_Abracon_AOTA-B201610"
+    dejar = {"Reference", "Value", "Datasheet", "Description"}
+    fp = [x for x in fp if not (isinstance(x, list) and x and (
+        (x[0] == "property" and x[1] not in dejar) or x[0] == "model"))]
+    for x in fp:
+        if isinstance(x, list) and x and x[0] == "property":
+            if x[1] == "Reference":
+                x[2] = "REF**"
+            elif x[1] == "Value":
+                x[2] = "L_Abracon_AOTA-B201610"
+            elif x[1] == "Datasheet":
+                x[2] = ""
+    _descr(fp, "Bobina Abracon AOTA-B201610S3R3-101-T (2 x 1,6 mm) para el regulador del núcleo del RP2350. Huella del "
+               "diseño mínimo del RP2350 de Raspberry Pi (MIT). El punto de la serigrafía marca el pin 1: va del lado "
+               "de DVDD (1V1); el pin 2, a VREG_LX.")
+    with open(os.path.join(pretty, "L_Abracon_AOTA-B201610.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(sexp.dump(fp) + "\n")
+
+    # 0402 "ancho" del diseño mínimo: pads más separados, para que entre el cobre de VREG_LX entre C5 y C6
+    fp = sexp.parse(open(os.path.join(FUENTES, "generic_capc1005x50_wide.kicad_mod"), encoding="utf-8").read())
+    fp[1] = "C_0402_ancho_RPi"
+    fp = [x for x in fp if not (isinstance(x, list) and x and (
+        (x[0] == "property" and x[1] not in dejar) or x[0] == "model"))]
+    for x in fp:
+        if isinstance(x, list) and x and x[0] == "property":
+            if x[1] == "Reference":
+                x[2] = "REF**"
+            elif x[1] == "Value":
+                x[2] = "C_0402_ancho_RPi"
+            elif x[1] == "Datasheet":
+                x[2] = ""
+    _descr(fp, "Capacitor 0402 con los pads más separados (generic_capc1005x50_wide del diseño mínimo del RP2350, MIT). "
+               "Se usa en los capacitores del regulador del núcleo (C5 y C6), como en ese diseño.")
+    with open(os.path.join(pretty, "C_0402_ancho_RPi.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(sexp.dump(fp) + "\n")
 
 
 def escribir_huella():
@@ -146,4 +237,5 @@ def escribir_huella():
 if __name__ == "__main__":
     escribir_simbolos()
     escribir_huella()
+    escribir_huellas_extra()
     print("ok")

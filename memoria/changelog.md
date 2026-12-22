@@ -2,6 +2,23 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-22 — PCB de la placa v2 sofisticada, en 4 capas
+
+- **Tobías pidió retomar y hacer el PCB de la sofisticada** (la sesión anterior se cortó sin terminar).
+- **`hardware/placa_v2_sofisticada/`: 4 capas, 42 × 48 × 1,0 mm.** In1 es el plano de masa e In2 el de 3,3 V; cada pad de masa o de 3,3 V baja por una vía. **DRC de KiCad: 0 errores, 0 avisos, nada sin conectar y paridad con el esquemático; ERC: 0.** Salidas para JLCPCB en `fabricacion/` (Gerber de 4 capas, BOM de 38 líneas con el RM2 por su número de fabricante, CPL de 84 piezas).
+- **Núcleo copiado del diseño mínimo de Raspberry Pi** (`generador/nucleo_minimo.json`): el regulador (bobina, capacitores, 33 Ω) con sus zonas de cobre, pistas y vías, las resistencias del USB y el capacitor de QSPI/OTP, en la misma posición respecto del pin 61. El diseño mínimo es del RP2350A, pero el lado de arriba del QFN tiene los mismos pines en el mismo orden en el B. C5 y C6 usan el 0402 «ancho» de ese diseño (nueva huella en la biblioteca, `fuentes/`): con el 0402 de KiCad, el cobre de VREG_LX que pasa entre sus pads quedaba cortado. Una regla propia del DRC (`.kicad_dru`) acepta 0,12 mm sólo entre VREG_LX, 1V1 y 3V3, la geometría de ese bloque; el resto sigue con 0,15 mm.
+- **Distribución:** USB-C arriba; batería y carga arriba a la derecha; los cuatro FSR en el borde derecho en el orden de los pines del ADC, con sus divisores en escalera para que las pistas no se crucen; motor, interruptor y regulador de 3,3 V a la izquierda; RM2 abajo a la izquierda con la antena al borde y su zona sin cobre como regla del DRC; memoria a la izquierda de los pines de QSPI, como en el diseño mínimo.
+- **Tres agujeros M2**, no cuatro: abajo está la franja de la antena (Tobías ya había aceptado tres en la simple). `placa_v2.md` §1, §5 (nueva §5.0 del PCB), §5.3 y §8 actualizados.
+- **Generador** (`generador/`): `gen_pcb.py` (ubicación, núcleo copiado, vías de alimentación del QFN, ruteo por F.Cu y B.Cu), `router.py` (ahora rasteriza zonas y deja 0,04 mm de margen), `check.py`, `fab.py` y `render.sh`.
+
+## 2026-12-18 — Placa v2 sofisticada: biblioteca y esquemático (falta el PCB)
+
+- **Tobías pidió avanzar con la sofisticada** después de pushear la simple. Con su permiso se bajaron de Raspberry Pi el símbolo y la huella del RM2 (RP-008966-DP-1), su datasheet (RP-008943-DS-7) y el diseño mínimo del RP2350 en KiCad (`Minimal-KiCAD.zip`, MIT).
+- **Biblioteca** (`hardware/bibliotecas/`): se suman el símbolo y la huella del RM2 —controlada contra la figura 6 del datasheet, con la zona sin cobre de la antena agregada como regla del DRC— y la huella de la bobina del regulador del RP2350, sacada del diseño mínimo, con su punto de polaridad. Los originales quedan en `fuentes/`, con un `LEEME.md` que dice de dónde salió cada uno. `gen_lib.py` los incorpora.
+- **Esquemático de la sofisticada** (`hardware/placa_v2_sofisticada/`): 94 piezas desde un modelo único (`generador/modelo.py`), con las tablas de §5 de `placa_v2.md`; ERC en 0. Reglas de 4 capas para JLCPCB en el proyecto.
+- **Hallazgos:** el diseño mínimo que publica Raspberry Pi es del RP2350A (QFN-60), no del B; pero los pines del lado de arriba del QFN, desde la esquina derecha (regulador, USB, memoria), siguen el mismo orden en los dos, así que su layout se puede trasladar. En el RM2 quedaron definidos los pads a masa y los sin conectar (tabla 2 del datasheet). `placa_v2.md` §5 y §10 actualizados.
+- **Falta:** el PCB de la sofisticada (4 capas; el núcleo copiado del diseño mínimo).
+
 ## 2026-12-18 — Placa v2 aprobada (ADR-066) y PCB de la simple dibujado en 2 capas
 
 - **Juan dio el OK a las dos versiones de la placa v2** (Tobías, 2026-12-18). Nuevo **ADR-066**: la revisión 2 del hardware son dos placas que arma JLCPCB, la simple (Pico 2 W soldado sobre una placa base) y la sofisticada (RP2350B + RM2). Revisa ADR-026 y ADR-030 (el ICM-45686 reemplaza al MPU-6050, con DATA_READY en GP22), ADR-035 (interruptor en EN en las tres unidades; batería con ficha) y ADR-041 (en la sofisticada, los 4 FSR sin llave). Notas en cada ADR revisado y filas del índice actualizadas.

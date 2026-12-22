@@ -46,6 +46,10 @@ models_artifacts/
 *-backups/
 *.kicad_prl
 fp-info-cache
+# Salidas de trabajo de los generadores de placas (se regeneran en cada corrida)
+hardware/*/generador/pads.json
+hardware/*/generador/tracks.json
+hardware/*/generador/ruteo.log
 *.lck
 \#auto_saved_files#
 _autosave-*
