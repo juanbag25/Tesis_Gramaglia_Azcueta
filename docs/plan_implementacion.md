@@ -1,6 +1,6 @@
 # Plan de implementación
 
-> **Qué es.** El orden de trabajo para pasar del diseño cerrado (ADR-000 a 064, SPEC-01 a 11) al sistema andando, empezando por la mínima. Sirve para saber qué se hace primero, qué se puede hacer en paralelo y cuándo está "listo" cada paso, y para ordenar el trabajo por componente.
+> **Qué es.** El orden de trabajo para pasar del diseño cerrado (ADR-000 a 066, SPEC-01 a 11) al sistema andando, empezando por la mínima. Sirve para saber qué se hace primero, qué se puede hacer en paralelo y cuándo está "listo" cada paso, y para ordenar el trabajo por componente.
 >
 > **Qué no es.** No es un cronograma: no tiene fechas ni plazos (`memoria/changelog.md`, 2026-11-08). Tampoco cambia el diseño: ordena lo que ya está decidido. Si al implementar algo hace falta cambiar una decisión, se abre una cuestión (CP), se resuelve con un ADR y el OK de Juan, y recién después se ajusta este plan.
 >
@@ -12,6 +12,7 @@
 2. **Primero, los cimientos para iterar rápido:** lo que hace barato escribir código nuevo, probarlo sin hardware y ver el resultado.
 3. **Las pruebas técnicas, donde destraban:** aisladas, en paralelo y antes del código que depende de ellas. Ninguna frena lo que no depende de ella.
 4. **El camino crítico es llegar a los datos y al primer modelo:** la captura exploratoria —crudo de los tres equipos más los eventos y las zancadas numeradas por la plantilla, con las features calculadas off-device (ADR-005 rev c, ADR-015, ADR-046, ADR-048)— y la evaluación de Mahalanobis, el primer escalón de la Vista 3 §7.1. Lo demás avanza en paralelo, sin salir del plan.
+5. **Con los PCB que ya están hechos.** Todas las etapas se hacen con los PCB actuales (el "prototipo de banco" de los ADR): Pico 2 W, MPU-6050 y 2 FSR por plantilla (Vista 1 §1, `esquema_alimentacion.md`). La placa v2 (ADR-066) llega más adelante y ninguna etapa la espera; lo que hay que hacer cuando esté va aparte, al final de la §4.
 
 ## 2. Carriles y reparto
 
@@ -73,9 +74,9 @@ flowchart LR
 
 ### Etapa 0 — Arranque (no es código; empieza ya y corre en paralelo con todo)
 
-- **Comité de ética (CP-18).** Iniciar el trámite ya: un comité tarda, y es la compuerta de toda captura con personas, incluidos los voluntarios sanos. El pedido lleva el borrador de protocolo (CP-33); la descripción del equipo, con la seguridad de la celda, que va pisada si queda dentro de la plantilla (`esquema_alimentacion.md` §7, ítem 7; CP-39, decisión 1); el consentimiento; la anonimización (`external_code`, PII mínima); la seguridad de los datos (RLS por paciente); el nivel de pairing (passkey fijo, ADR-028) y el borrado al reasignar la cintura. **Conviene preguntar en el mismo trámite** si las pruebas de desarrollo en las que los autores caminan con el equipo —datos que no entran al dataset— necesitan aprobación: de eso depende cuándo se puede afinar la detección de pasos con marcha real y hacer el piloto.
+- **Comité de ética (CP-18).** Iniciar el trámite ya: un comité tarda, y es la compuerta de toda captura con personas, incluidos los voluntarios sanos. El pedido lleva el borrador de protocolo (CP-33); la descripción del equipo, con la seguridad de la celda, que va pisada si queda dentro de la plantilla (`esquema_alimentacion.md` §7, ítem 7; CP-41); el consentimiento; la anonimización (`external_code`, PII mínima); la seguridad de los datos (RLS por paciente); el nivel de pairing (passkey fijo, ADR-028) y el borrado al reasignar la cintura. **Conviene preguntar en el mismo trámite** si las pruebas de desarrollo en las que los autores caminan con el equipo —datos que no entran al dataset— necesitan aprobación: de eso depende cuándo se puede afinar la detección de pasos con marcha real y hacer el piloto.
 - **Protocolo de captura (CP-33).** Borrador: con quién, cuántos, qué tareas y qué anomalías inducidas; la calibración de ~200 zancadas por pie en tandas (ADR-060); la captura piloto (ADR-042); y la validación del patrón "riesgo" con voluntarios sanos antes de usar el feedback con pacientes (SPEC-09).
-- **Hardware de las primeras capturas (CP-39).** Las capturas con personas de la etapa 5 se hacen con el **prototipo de banco** —Pico 2 W, MPU-6050 y 2 FSR— armado para caminar, y la placa propia se decide en paralelo. La exploratoria sirve igual para afinar la detección de pasos, elegir features y evaluar Mahalanobis, y un cambio de placa entra al firmware por la capa de drivers (etapa 1). Los baselines que se despliegan salen de la captura operativa (ADR-057, ADR-060), y cambiar de plantilla obliga a rehacerlos (ADR-058): conviene que esa captura ya use la placa que quede. El IMU (decisión 2) conviene decidirlo pronto, como pide la propia CP-39: si cambia, hace falta su driver y repetir B5, y las features del IMU de la exploratoria se habrán elegido con el MPU-6050.
+- **Hardware de las primeras capturas.** Las capturas con personas de la etapa 5 se hacen con los **PCB actuales** —Pico 2 W, MPU-6050 y 2 FSR—, armados para caminar. No se espera a la placa v2: la exploratoria sirve igual para afinar la detección de pasos, elegir features y evaluar Mahalanobis, y los baselines que se despliegan salen de la captura operativa (ADR-057, ADR-060).
 - **Seguridad de banco.** Cargar las celdas con corriente limitada: el módulo actual entrega 2,4 A y la celda admite 0,2C estándar y 0,5C máximo (`esquema_alimentacion.md` §7, ítem 1). Abrir el switch antes de enchufar el USB del Pico, porque con la celda en VSYS el USB la carga a través de D1 sin control (§5, paso 7).
 - **Herramientas en las dos computadoras:** Docker y la CLI de Supabase, el toolchain del Pico y Python.
 
@@ -83,7 +84,7 @@ flowchart LR
 
 ### Etapa 1 — Cimientos: build, contratos, arnés de pruebas y CI ✅
 
-- **F — build del firmware.** Proyecto CMake del Pico SDK con `insole/`, `waist/` y `shared/`, con las versiones del SDK y del toolchain ancladas y verificadas al implementar (`stack_tecnologico.md`). Un comando para compilar y otro para grabar; logs por UART o USB. Grabar y depurar por SWD, con una sonda de depuración, evitaría el USB del Pico y, con él, abrir el switch cada vez; se prueba en el banco. **Capa de drivers por placa,** separada de la lógica: el banco con el Pico 2 W hoy y, si se adopta, la placa propia, que sólo difiere en esa capa (`placa_v2_propuesta.md` §7). Es la misma separación que pide la regla de funciones puras (ADR-021, nota del 2026-11-08).
+- **F — build del firmware.** Proyecto CMake del Pico SDK con `insole/`, `waist/` y `shared/`, con las versiones del SDK y del toolchain ancladas y verificadas al implementar (`stack_tecnologico.md`). Un comando para compilar y otro para grabar; logs por UART o USB. Grabar y depurar por SWD, con una sonda de depuración, evitaría el USB del Pico y, con él, abrir el switch cada vez; se prueba en el banco. **Capa de drivers por placa,** separada de la lógica: hoy, los PCB actuales (`boards/banco_pico2w/`); cuando llegue, la placa v2, que sólo difiere en esa capa (`placa_v2.md` §6). Es la misma separación que pide la regla de funciones puras (ADR-021, nota del 2026-11-08).
 - **P y W — entornos de Python** con lockfile, uno por componente: el host no necesita TensorFlow. Una versión de Python que tenga `tomllib` (3.11 o más, ADR-054) y que soporte TF/LiteRT *(verificado el 2026-12-01: Python 3.13; ver `stack_tecnologico.md`)*.
 - **Contratos v1, con lo que necesita la captura:**
   - **La muestra de 39 B** (Vista 1 §4) con la **escala de cada campo**, que quedó para la implementación (ADR-042, ADR-055); para los FSR, si va el promedio o la suma de las 10 lecturas (ADR-058). *Fijadas en ADR-065.* Empaquetador en C y lector en Python.
@@ -111,16 +112,17 @@ Arranca apenas compila el firmware y corre en paralelo con las etapas 1 y 2. Las
 - **B2** — `pico-tflmicro` en el RP2350 (CP-21).
 - **B3** — coexistencia WiFi-AP + BLE con el caudal de captura. Su código es el esqueleto de radio de la etapa 4.
 - **B4** — pairing con passkey entre BTstack y `bleak`.
-- **B5** — IMU del prototipo (MPU-6050): driver, temperatura y warm-up (CP-25). Se repite con el IMU de la placa si CP-39 lo cambia.
-- **B6** — motor y saturación de los FSR (CP-01, ADR-058).
+- **B5** — IMU de los PCB actuales (MPU-6050): driver, temperatura y warm-up (CP-25).
+- **B6** — saturación de los FSR (ADR-058). El motor ya está definido: es un ERM (CP-01, resuelta por ADR-066).
 - **B7** — consumo con la radio sin ahorro (CP-09).
 
-Si se adopta la placa propia (CP-39), su diseño y fabricación es un trabajo de hardware en paralelo que entra al firmware por la capa de drivers.
+Todas se hacen con los PCB actuales. Antes de B5, B6 y B7 hay que confirmar que las tres placas tengan el cableado de `esquema_alimentacion.md` §3 —celda → switch → VSYS, sensores desde 3V3 y nada en VBUS (ADR-035 rev)— y pasar la verificación de su §5.
 
 **Listo:** cada prueba dejó su resultado escrito en la CP o el ADR que informa.
 
 ### Etapa 4 — Captura de punta a punta en banco
 
+- **Antes, CP-40:** cómo sabe cada plantilla su lado. La opción que se elija tiene que servir en los PCB actuales, que no traen el puente JP1 de la placa v2.
 - **F — plantilla.** Adquisición en el core 1: ADC a ~1 kHz con DMA y decimación ×10, e IMU por DMA en el tick (ADR-014, ADR-024 rev, ADR-026). AHRS con Fusion (SPEC-04; verificar la licencia al vendorizar), que deja el crudo post-AHRS (ADR-042). Eventos IC, TO y MS con su `stride_seq` (SPEC-01, SPEC-02), escritos como funciones puras y probados en la computadora contra su gemelo en Python. Muestras por UDP; eventos y zancadas por TCP. Sincronización: recepción del beacon, regresión de drift y registro (ADR-004, ADR-061), con el ahorro de energía del WiFi apagado. Canal de estado, heartbeat (pendiente B de `esquema_alimentacion.md`, necesario por ADR-049) y los comandos de SPEC-11: `calibrate(pose)` con el indicador de quietud y el promedio de cada FSR, `set_step_thresholds`, `arm` y `close`.
 - **F — cintura.** AP para las plantillas; beacon con la hora puesta al entregarlo a lwIP (ADR-061, punto 3); su propio crudo (ADR-048); el servicio BLE de ADR-051, con prioridades y fragmentación; SPEC-11 para los modos de captura: `provision` con la lista de modelos vacía (ADR-057), calibración, umbrales, `arm` con `reference_foot`, `close` e intercambio de hora; canal de estado (temperatura de los tres IMU, batería, uptime, pérdidas, error de sync estimado); heartbeat y vuelta a reposo ante un corte (ADR-049); pairing con passkey fijo y bond, con auto-advertise cuando no hay bond (ADR-028).
 - **P — host.** Transporte BLE. El pipeline de 9 fases para los modos de captura (Vista 4 §4.1): gate térmico con el criterio de B5 y temporizador de respaldo; las dos poses con `F_on`/`F_off` calculados y guardados en `sessions.fsr_calibration` (ADR-062); verificación; sesión; cierre, y `continues_session_id` si se abre otra después de un corte. `device_status` desde la fase 7 y el registro de la sincronización como `kind = sync` (ADR-059, ADR-061).
@@ -137,7 +139,7 @@ Si se adopta la placa propia (CP-39), su diseño y fabricación es un trabajo de
 ### Etapa 5 — Piloto y capturas exploratorias
 
 - **Piloto** (captura corta, antes de la formal): fija `β` de Madgwick, que después no se puede cambiar sobre lo ya capturado (ADR-042); ajusta `F_on`/`F_off` (ADR-062); fija el umbral de pausa y mira la fracción de IC de baja confianza (ADR-064, punto 4); verifica que ningún FSR sature con la `R_fija` (ADR-058); mide la demora del beacon en la cintura (ADR-061, punto 3); y confirma el gate térmico (CP-25). Los valores que cambien se anotan en su ADR o SPEC, con el OK de Juan.
-- **Capturas exploratorias** según el protocolo (CP-33), con el prototipo de banco (etapa 0).
+- **Capturas exploratorias** según el protocolo (CP-33), con los PCB actuales (etapa 0).
 
 **Listo:** el dataset exploratorio está en la base remota y el storage, con la calidad de cada sesión a la vista (`device_status`, pérdidas por `seq`, registro de la sincronización).
 
@@ -149,7 +151,7 @@ Si se adopta la placa propia (CP-39), su diseño y fabricación es un trabajo de
 - **W — #12 cierra la fase:** `feature_set_version` congelado en `features.toml`, que es la salida de la exploratoria (ADR-005 rev c).
 - Con estos datos también se pueden mirar CP-35 (normalización de los FSR, offline con `sessions.fsr_calibration`), CP-22 (salidas clínicas) y los espectros del tronco que pide SPEC-10, con el crudo de la cintura (ADR-048); el bloque I sigue apagado hasta tomar esas decisiones (ADR-040).
 
-**En paralelo, el carril F avanza con lo que no depende del set congelado:** el protocolo de OTA y el OTA de firmware sobre el A/B del bootrom (ADR-052); el cargador del sobre en C (ADR-053); Mahalanobis en C con modelos sintéticos (SPEC-08); el ring buffer y los snippets (Vista 2 §7); los patrones del motor (SPEC-09, con el resultado de B6); el gesto de pairing y la bond list (ADR-028); el corte por baja tensión (pendiente A de `esquema_alimentacion.md`); y features en C del catálogo contra los golden vectors de Python, que no se pierden aunque alguna quede fuera del set, porque el catálogo es una biblioteca (ADR-040).
+**En paralelo, el carril F avanza con lo que no depende del set congelado:** el protocolo de OTA y el OTA de firmware sobre el A/B del bootrom (ADR-052); el cargador del sobre en C (ADR-053); Mahalanobis en C con modelos sintéticos (SPEC-08); el ring buffer y los snippets (Vista 2 §7); los patrones del motor, un ERM (SPEC-09), con el PWM limitado a un promedio de ~3,3 V si se alimenta de la celda (ADR-066, punto 4); el gesto de pairing y la bond list (ADR-028); el corte por baja tensión (pendiente A de `esquema_alimentacion.md`); y features en C del catálogo contra los golden vectors de Python, que no se pierden aunque alguna quede fuera del set, porque el catálogo es una biblioteca (ADR-040).
 
 **Listo:** informe de la evaluación de Mahalanobis, CP-37 decidida con datos y `feature_set_version` congelado.
 
@@ -185,6 +187,17 @@ Sigue la estrategia progresiva de la Vista 3 §7.1: se sube de escalón cuando e
 
 **Listo:** cada modelo cumple el criterio de la Vista 3 §7.1.
 
+### Cuando llegue la placa v2 (ADR-066)
+
+No es una etapa ni una compuerta: entra cuando esté, sin frenar lo que se venga haciendo con los PCB actuales.
+
+- **Firmware:** un archivo por versión en `boards/` y el driver del ICM-45686. La lógica y el formato de la muestra no cambian (`placa_v2.md` §6, ADR-065).
+- **Pruebas:** se repite B5 con el ICM-45686. B1 vale igual para la simple, que también tiene 4 MB; la sofisticada tiene 16.
+- **Baseline:** cambiar de placa obliga a rehacerlo (ADR-058, ADR-066). Si la v2 ya está andando al empezar la etapa 7, conviene usarla en la captura operativa; si no, la etapa 7 se hace con los PCB actuales y la calibración se repite al cambiar. Las features del IMU se habrán elegido con el MPU-6050.
+- **4 FSR:** permiten prender el bloque E y la #18 (ADR-040), con otro `feature_set_version`. En la simple, #11 mide además la llave que comparten el 3º y el 4º.
+- **Uso:** la celda se carga aparte, con unos 213 mA, y para programar el interruptor va en ON (`placa_v2.md` §3.2 y §3.3), al revés que en los PCB actuales.
+- **Abierto:** la batería (CP-41), que no frena el pedido (`placa_v2.md` §9).
+
 ## 5. Pruebas técnicas
 
 | # | Prueba | Qué fija o descarta | Etapa | Antes de | Ref |
@@ -193,8 +206,8 @@ Sigue la estrategia progresiva de la Vista 3 §7.1: se sube de escalón cuando e
 | B2 | `pico-tflmicro` en el RP2350 con un modelo int8 de juguete, y CMSIS-NN con los kernels del M33 | CP-21; si falla, el fallback es CMSIS-NN directo (ADR-020, opción C) | 3 | el firmware que dependa de SPEC-08 (etapa 9) | CP-21; ADR-020 |
 | B3 | Coexistencia WiFi-AP + BLE con el caudal de captura: tres streams, ~11,7 KB/s, 4 muestras por notificación, ~75 notificaciones por segundo. Pérdidas por `seq`; que el control no se demore bajo carga; el ahorro del CYW43 apagado contra prendido, medido en el atraso de los beacons; la lectura de VSYS por GPIO29 con la radio activa | Que aguanta el transporte de ADR-002, ADR-048 y ADR-051; la línea de ADR-061; cómo leer la batería | 3 | el firmware de radio (etapa 4) | ADR-002; ADR-048; ADR-051; ADR-061; maestro §15; `pinout_pico2.md` |
 | B4 | Pairing LE Secure Connections con Passkey Entry entre BTstack y `bleak`, en las dos laptops; bond y reconexión | Que el host puede abrir el enlace cifrado y autenticado que exige ADR-051 (punto 5). *No está en los docs: se agrega porque el soporte de passkey de `bleak` en cada sistema operativo no está verificado* | 3 | el transporte BLE del host (etapa 4) | ADR-028; ADR-051 |
-| B5 | IMU del prototipo (MPU-6050): driver con DMA en el tick, ODR de ~1 kHz y DLPF; temperatura; warm-up desde frío. Si CP-39 cambia el IMU, se repite con el nuevo | CP-25: cuánto tarda y con qué umbral se destraba el gate | 3 | el gate térmico del pipeline (etapa 4) | CP-25; ADR-026; ADR-043 rev; SPEC-04; CP-39 |
-| B6 | Motor: ERM o LRA, y tensión nominal. FSR: que no saturen con la `R_fija` actual, parado y en apoyo de un pie | CP-01 (motor); ADR-058 (saturación) | 3 | el feedback (etapa 8) y el piloto | CP-01; ADR-058; `esquema_alimentacion.md` §4 y §7 |
+| B5 | IMU de los PCB actuales (MPU-6050): driver con DMA en el tick, ODR de ~1 kHz y DLPF; temperatura; warm-up desde frío | CP-25: cuánto tarda y con qué umbral se destraba el gate | 3 | el gate térmico del pipeline (etapa 4) | CP-25; ADR-026; ADR-043 rev; SPEC-04 |
+| B6 | FSR: que no saturen con la `R_fija` actual, parado y en apoyo de un pie. *El motor salió de esta prueba: es un ERM (CP-01, resuelta por ADR-066)* | ADR-058 (saturación) | 3 | el piloto | ADR-058; ADR-066; `esquema_alimentacion.md` §4 |
 | B7 | Consumo con la radio sin ahorro de energía | La autonomía real (CP-09; no es compuerta) | 4 | el uso de varias horas (etapa 8) | CP-09; ADR-035; ADR-061 |
 | P1 | Piloto: `β`, `F_on`/`F_off`, pausa, fracción de IC de baja confianza, saturación, demora del beacon, gate térmico | Los valores "de arranque" de los ADR | 5 | la captura formal | ADR-042; ADR-058; ADR-061; ADR-062; ADR-064; CP-25 |
 | — | `schema.sql` contra Postgres 17 con `pg_partman` y `pg_cron` | Que el diseño de la base corre (nunca se ejecutó) | 2 | G1 | ADR-044; ADR-045 |

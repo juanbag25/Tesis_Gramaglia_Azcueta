@@ -2,6 +2,18 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-27 — Se avanza con los PCB actuales; la placa v2 entra cuando llegue
+
+- **Decisión de Juan:** se trabaja con los PCB que ya están hechos (Pico 2 W, MPU-6050 y 2 FSR). Las placas v2 (ADR-066) llegan en unos dos meses y no condicionan ninguna etapa. No cambian el orden de las etapas ni el diseño.
+- **`docs/plan_implementacion.md`:**
+  - nuevo criterio 5 (§1) con esa regla; las etapas 0, 1, 3 y 5 y la prueba B5 hablan de los PCB actuales;
+  - lo de la v2 va en un solo apartado, «Cuando llegue la placa v2» (final de la §4): archivo de placa y driver del ICM-45686, B5 repetida, baseline, 4 FSR, uso y batería (CP-41);
+  - la etapa 3 pide confirmar antes el cableado de ADR-035 en las tres placas (`esquema_alimentacion.md` §3 y §5);
+  - la etapa 4 pide resolver antes CP-40, con una opción que sirva en los PCB actuales, que no traen el puente JP1;
+  - el motor sale de B6, que queda sólo con la saturación de los FSR: ya se sabe que es un ERM (CP-01, ADR-066). El límite del PWM (~3,3 V de promedio si se alimenta de la celda) quedó junto a los patrones del motor.
+- **`CLAUDE.md`:** la línea de hardware dice que, hasta que llegue la v2, todo se hace con los PCB actuales; antes lo decía sólo de las capturas exploratorias.
+- **Archivos:** `docs/plan_implementacion.md`, `CLAUDE.md`, `memoria/memory.md` y `memoria/changelog.md`.
+
 ## 2026-12-24 — Batería de la placa v2: la 102050 del banco (CP-41)
 
 - **Tobías decidió usar las baterías que ya tienen**, si eran compatibles con las placas v2: la LiPo 102050 de 3,7 V y 1000 mAh, con protección (PCM) de 2 A. **Lo son sin cambiar nada:** el MCP73831 carga a 4,20 V y R6 = 4,7 kΩ da unos 213 mA, su carga estándar (0,2C); la autonomía estimada es de ~10 h. **CP-41 pasa a Resueltas.**
