@@ -4,6 +4,8 @@
 >
 > **Estado:** objetivo a implementar. Reemplaza el cableado inicial (celda → módulo → boost 5 V → **VBUS**), que se descartó por tres motivos documentados abajo.
 >
+> **En los PCB actuales no se le dedica tiempo (Juan, 2026-12-27):** son temporales, para hacer pruebas, y alcanza con que anden y capten datos; las placas v2 traen la alimentación resuelta (ADR-066). Siguen valiendo dos reglas, que son de seguridad: cargar la celda con corriente limitada (§7, ítem 1) y desconectarla antes de enchufar el USB del Pico (§5, paso 7).
+>
 > **Diagrama:** `esquema_alimentacion.mermaid`.
 
 > ### Encendido/apagado: sin gestión de energía (ADR-035 rev)

@@ -12,7 +12,7 @@
 2. **Primero, los cimientos para iterar rápido:** lo que hace barato escribir código nuevo, probarlo sin hardware y ver el resultado.
 3. **Las pruebas técnicas, donde destraban:** aisladas, en paralelo y antes del código que depende de ellas. Ninguna frena lo que no depende de ella.
 4. **El camino crítico es llegar a los datos y al primer modelo:** la captura exploratoria —crudo de los tres equipos más los eventos y las zancadas numeradas por la plantilla, con las features calculadas off-device (ADR-005 rev c, ADR-015, ADR-046, ADR-048)— y la evaluación de Mahalanobis, el primer escalón de la Vista 3 §7.1. Lo demás avanza en paralelo, sin salir del plan.
-5. **Con los PCB que ya están hechos.** Todas las etapas se hacen con los PCB actuales (el "prototipo de banco" de los ADR): Pico 2 W, MPU-6050 y 2 FSR por plantilla (Vista 1 §1, `esquema_alimentacion.md`). La placa v2 (ADR-066) llega más adelante y ninguna etapa la espera; lo que hay que hacer cuando esté va aparte, al final de la §4.
+5. **Con los PCB que ya están hechos.** Todas las etapas se hacen con los PCB actuales (el "prototipo de banco" de los ADR): Pico 2 W, MPU-6050 y 2 FSR por plantilla (Vista 1 §1, `esquema_alimentacion.md`). Son temporales, para hacer pruebas: alcanza con que anden y capten datos, y no se dedica tiempo a revisar ni mejorar su alimentación, salvo lo que es de seguridad (etapa 0). La placa v2 (ADR-066) la trae resuelta, llega más adelante y ninguna etapa la espera; lo que hay que hacer cuando esté va aparte, al final de la §4.
 
 ## 2. Carriles y reparto
 
@@ -37,7 +37,7 @@
 
 | Etapa | Carriles | Listo cuando |
 |---|---|---|
-| **0** · Arranque | X | el trámite del comité está iniciado, hay borrador de protocolo, las celdas se cargan con corriente limitada y las herramientas están en las dos computadoras |
+| **0** · Arranque | X | el trámite del comité está iniciado, hay borrador de protocolo, las celdas, si se usan, se cargan con corriente limitada y las herramientas están en las dos computadoras |
 | **1** · Cimientos ✅ | F, P, W | CI en verde con los contratos v1 y el arnés C↔Python |
 | **2** · Cadena sin hardware | P, D, W | una sesión sintética llega a la base local y al Parquet, se grafica y reenviarla no duplica nada |
 | **3** · Banco | B, F | cada prueba dejó su resultado en la CP o el ADR que informa |
@@ -77,10 +77,10 @@ flowchart LR
 - **Comité de ética (CP-18).** Iniciar el trámite ya: un comité tarda, y es la compuerta de toda captura con personas, incluidos los voluntarios sanos. El pedido lleva el borrador de protocolo (CP-33); la descripción del equipo, con la seguridad de la celda, que va pisada si queda dentro de la plantilla (`esquema_alimentacion.md` §7, ítem 7; CP-41); el consentimiento; la anonimización (`external_code`, PII mínima); la seguridad de los datos (RLS por paciente); el nivel de pairing (passkey fijo, ADR-028) y el borrado al reasignar la cintura. **Conviene preguntar en el mismo trámite** si las pruebas de desarrollo en las que los autores caminan con el equipo —datos que no entran al dataset— necesitan aprobación: de eso depende cuándo se puede afinar la detección de pasos con marcha real y hacer el piloto.
 - **Protocolo de captura (CP-33).** Borrador: con quién, cuántos, qué tareas y qué anomalías inducidas; la calibración de ~200 zancadas por pie en tandas (ADR-060); la captura piloto (ADR-042); y la validación del patrón "riesgo" con voluntarios sanos antes de usar el feedback con pacientes (SPEC-09).
 - **Hardware de las primeras capturas.** Las capturas con personas de la etapa 5 se hacen con los **PCB actuales** —Pico 2 W, MPU-6050 y 2 FSR—, armados para caminar. No se espera a la placa v2: la exploratoria sirve igual para afinar la detección de pasos, elegir features y evaluar Mahalanobis, y los baselines que se despliegan salen de la captura operativa (ADR-057, ADR-060).
-- **Seguridad de banco.** Cargar las celdas con corriente limitada: el módulo actual entrega 2,4 A y la celda admite 0,2C estándar y 0,5C máximo (`esquema_alimentacion.md` §7, ítem 1). Abrir el switch antes de enchufar el USB del Pico, porque con la celda en VSYS el USB la carga a través de D1 sin control (§5, paso 7).
+- **Seguridad de banco.** En la mesa, lo más simple es alimentar cada Pico por su USB, con la celda desconectada. Si se usa la celda, quedan dos reglas: cargarla con corriente limitada, porque el módulo actual entrega 2,4 A y la celda admite 0,2C estándar y 0,5C máximo (`esquema_alimentacion.md` §7, ítem 1); y desconectarla antes de enchufar el USB del Pico, porque con la celda en VSYS el USB la carga a través de D1 sin control (§5, paso 7) y con el módulo en VBUS se unen dos fuentes de 5 V (§6).
 - **Herramientas en las dos computadoras:** Docker y la CLI de Supabase, el toolchain del Pico y Python.
 
-**Listo:** el trámite del comité está iniciado, hay un borrador del protocolo, las celdas se cargan con corriente limitada y las herramientas están instaladas en las dos computadoras.
+**Listo:** el trámite del comité está iniciado, hay un borrador del protocolo, las celdas, si se usan, se cargan con corriente limitada y las herramientas están instaladas en las dos computadoras.
 
 ### Etapa 1 — Cimientos: build, contratos, arnés de pruebas y CI ✅
 
@@ -114,9 +114,9 @@ Arranca apenas compila el firmware y corre en paralelo con las etapas 1 y 2. Las
 - **B4** — pairing con passkey entre BTstack y `bleak`.
 - **B5** — IMU de los PCB actuales (MPU-6050): driver, temperatura y warm-up (CP-25).
 - **B6** — saturación de los FSR (ADR-058). El motor ya está definido: es un ERM (CP-01, resuelta por ADR-066).
-- **B7** — consumo con la radio sin ahorro (CP-09).
+- **B7** — consumo con la radio sin ahorro (CP-09). Se mide en la placa v2, porque la autonomía que importa es la suya; esta etapa se cierra sin esta prueba.
 
-Todas se hacen con los PCB actuales. Antes de B5, B6 y B7 hay que confirmar que las tres placas tengan el cableado de `esquema_alimentacion.md` §3 —celda → switch → VSYS, sensores desde 3V3 y nada en VBUS (ADR-035 rev)— y pasar la verificación de su §5.
+Salvo B7, se hacen con los PCB actuales tal como están (§1, criterio 5).
 
 **Listo:** cada prueba dejó su resultado escrito en la CP o el ADR que informa.
 
@@ -192,7 +192,7 @@ Sigue la estrategia progresiva de la Vista 3 §7.1: se sube de escalón cuando e
 No es una etapa ni una compuerta: entra cuando esté, sin frenar lo que se venga haciendo con los PCB actuales.
 
 - **Firmware:** un archivo por versión en `boards/` y el driver del ICM-45686. La lógica y el formato de la muestra no cambian (`placa_v2.md` §6, ADR-065).
-- **Pruebas:** se repite B5 con el ICM-45686. B1 vale igual para la simple, que también tiene 4 MB; la sofisticada tiene 16.
+- **Pruebas:** se repite B5 con el ICM-45686 y se hace B7, el consumo. B1 vale igual para la simple, que también tiene 4 MB; la sofisticada tiene 16.
 - **Baseline:** cambiar de placa obliga a rehacerlo (ADR-058, ADR-066). Si la v2 ya está andando al empezar la etapa 7, conviene usarla en la captura operativa; si no, la etapa 7 se hace con los PCB actuales y la calibración se repite al cambiar. Las features del IMU se habrán elegido con el MPU-6050.
 - **4 FSR:** permiten prender el bloque E y la #18 (ADR-040), con otro `feature_set_version`. En la simple, #11 mide además la llave que comparten el 3º y el 4º.
 - **Uso:** la celda se carga aparte, con unos 213 mA, y para programar el interruptor va en ON (`placa_v2.md` §3.2 y §3.3), al revés que en los PCB actuales.
@@ -207,8 +207,8 @@ No es una etapa ni una compuerta: entra cuando esté, sin frenar lo que se venga
 | B3 | Coexistencia WiFi-AP + BLE con el caudal de captura: tres streams, ~11,7 KB/s, 4 muestras por notificación, ~75 notificaciones por segundo. Pérdidas por `seq`; que el control no se demore bajo carga; el ahorro del CYW43 apagado contra prendido, medido en el atraso de los beacons; la lectura de VSYS por GPIO29 con la radio activa | Que aguanta el transporte de ADR-002, ADR-048 y ADR-051; la línea de ADR-061; cómo leer la batería | 3 | el firmware de radio (etapa 4) | ADR-002; ADR-048; ADR-051; ADR-061; maestro §15; `pinout_pico2.md` |
 | B4 | Pairing LE Secure Connections con Passkey Entry entre BTstack y `bleak`, en las dos laptops; bond y reconexión | Que el host puede abrir el enlace cifrado y autenticado que exige ADR-051 (punto 5). *No está en los docs: se agrega porque el soporte de passkey de `bleak` en cada sistema operativo no está verificado* | 3 | el transporte BLE del host (etapa 4) | ADR-028; ADR-051 |
 | B5 | IMU de los PCB actuales (MPU-6050): driver con DMA en el tick, ODR de ~1 kHz y DLPF; temperatura; warm-up desde frío | CP-25: cuánto tarda y con qué umbral se destraba el gate | 3 | el gate térmico del pipeline (etapa 4) | CP-25; ADR-026; ADR-043 rev; SPEC-04 |
-| B6 | FSR: que no saturen con la `R_fija` actual, parado y en apoyo de un pie. *El motor salió de esta prueba: es un ERM (CP-01, resuelta por ADR-066)* | ADR-058 (saturación) | 3 | el piloto | ADR-058; ADR-066; `esquema_alimentacion.md` §4 |
-| B7 | Consumo con la radio sin ahorro de energía | La autonomía real (CP-09; no es compuerta) | 4 | el uso de varias horas (etapa 8) | CP-09; ADR-035; ADR-061 |
+| B6 | FSR: que no saturen con la `R_fija` actual, parado y en apoyo de un pie. Si llegan al tope, mirar primero que los divisores salgan de 3V3 y no de 5 V. *El motor salió de esta prueba: es un ERM (CP-01, resuelta por ADR-066)* | ADR-058 (saturación) | 3 | el piloto | ADR-058; ADR-066; `esquema_alimentacion.md` §4 |
+| B7 | Consumo con la radio sin ahorro de energía, en la placa v2 | La autonomía real (CP-09; no es compuerta) | cuando llegue la v2 | el uso de varias horas (etapa 8) | CP-09; ADR-035; ADR-061 |
 | P1 | Piloto: `β`, `F_on`/`F_off`, pausa, fracción de IC de baja confianza, saturación, demora del beacon, gate térmico | Los valores "de arranque" de los ADR | 5 | la captura formal | ADR-042; ADR-058; ADR-061; ADR-062; ADR-064; CP-25 |
 | — | `schema.sql` contra Postgres 17 con `pg_partman` y `pg_cron` | Que el diseño de la base corre (nunca se ejecutó) | 2 | G1 | ADR-044; ADR-045 |
 | — | LDLJ (#32-34) contra las ecuaciones del paper | La fórmula, antes de programarla | 6 | el bloque G en Python y en C | Vista 3, Parte A |
