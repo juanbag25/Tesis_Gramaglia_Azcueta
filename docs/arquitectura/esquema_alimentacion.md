@@ -153,7 +153,7 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 
 > Consolidado para que sea **una sola vuelta de rediseño**. Incluye lo de alimentación y todo lo demás que quedó pendiente de placa.
 >
-> **Placa propia (CP-39).** Para esta revisión se propone una placa propia en dos versiones, simple (Pico 2 W + placa base) y sofisticada (RP2350B + RM2): `placa_v2.md` (2026-12-10; reemplaza a `placa_v2_propuesta.md`). Resuelve los ítems 1 a 4, 8 y 9; el 5 en parte (el firmware sabe si hay USB, pero no si terminó la carga); el 6 de otra forma (interruptor en EN en las tres unidades, que cambia ADR-035), y el 7 sigue abierto (CP-41). **Juan la aprobó el 2026-12-18 (ADR-066):** este checklist queda para el prototipo de banco.
+> **Placa propia (CP-39).** Para esta revisión se propone una placa propia en dos versiones, simple (Pico 2 W + placa base) y sofisticada (RP2350B + RM2): `placa_v2.md` (2026-12-10; reemplaza a `placa_v2_propuesta.md`). Resuelve los ítems 1 a 4, 8 y 9; el 5 en parte (el firmware sabe si hay USB, pero no si terminó la carga); el 6 de otra forma (interruptor en EN en las tres unidades, que cambia ADR-035), y el 7 se resolvió en CP-41 (2026-12-24: la 102050 en las tres unidades, en la carcasa y fuera de la plantilla). **Juan la aprobó el 2026-12-18 (ADR-066):** este checklist queda para el prototipo de banco.
 
 | # | Cambio | Prioridad | Ref |
 |---|---|---|---|
@@ -163,7 +163,7 @@ Con el FSR arriba, la tensión del nodo **sube con la fuerza** (el FSR baja su r
 | 4 | **Alimentación según este documento:** celda → VSYS, sensores desde 3V3, motor desde VSYS por NPN, **VBUS sin conexión**. | Alta | ADR-035 |
 | 5 | **Señal de estado del cargador (CHRG/STDBY) → GPIO.** Permite detectar carga en curso ("en el cargador = sincronizando") y evitar que el consumo del micro moleste la detección de fin de carga. | Media | ADR-035 |
 | 6 | **Corte de servicio diferenciado:** **cintura** = slide switch en serie con el positivo; **plantilla** = **sin actuador mecánico** (fina, sellada, bajo carga, con impactos → un reed switch rebotaría), corte por **JST/header accesible** al abrir la carcasa. | Media | ADR-035 |
-| 7 | **Alojamiento y elección de la celda.** El 102050 mide **10 × 20 × 52 mm**: sirve para la cintura, **no entra bajo el pie**. Definir celda más fina para la plantilla (menos capacidad → menos autonomía) o reubicarla, con protección mecánica contra compresión y flexión cíclica. | Media (seguridad) | CP-09, CP-18 |
+| 7 | **Alojamiento y elección de la celda.** El 102050 mide **10 × 20 × 52 mm**: sirve para la cintura, **no entra bajo el pie**. Definir celda más fina para la plantilla (menos capacidad → menos autonomía) o reubicarla, con protección mecánica contra compresión y flexión cíclica. **Resuelto en CP-41 (2026-12-24):** la 102050 en las tres unidades, en la carcasa; en las plantillas, en un módulo en el lateral o el talón del zapato. | Media (seguridad) | CP-09, CP-18, CP-41 |
 | 8 | **Pulsador de reset sobre RUN** (opcional, depuración). | Baja | ADR-035 |
 | 9 | **Tensión nominal del motor:** muchos vibradores de moneda son de 3 V; verificar antes de colgarlo de una celda a 4,2 V. | Baja | — |
 

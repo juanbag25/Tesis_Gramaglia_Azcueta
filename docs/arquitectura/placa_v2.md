@@ -6,7 +6,7 @@
 >
 > Las dos usan los mismos conectores, cables, batería e interruptor, y corren el mismo firmware con un archivo de placa distinto.
 >
-> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0). Queda abierta la batería (CP-41), que no frena el pedido. `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
+> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0). La batería es la LiPo 102050 de 1000 mAh del banco (CP-41, resuelta el 2026-12-24). `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
 >
 > **Fuente única.** Este documento manda sobre la página interactiva (https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N, con esquemáticos por bloques, planos y listas para tildar; es privada, y para que la abra otro hay que compartirla desde su menú Share). Si algo cambia, se corrige primero acá. Reemplaza el diseño de `placa_v2_propuesta.md` (2026-11-27), que queda como historia.
 
@@ -80,7 +80,7 @@ USB-C ─► VBUS_USB ─┬─► U4 MCP73831 ─► VBAT ◄─ Q3 ◄─ J2 b
 
 - **Con USB:** el equipo funciona del USB y la batería carga aparte, sin el consumo del micro encima: así la carga termina bien. Q1 queda abierto (su gate está en 5 V).
 - **Sin USB:** Q1 conecta la batería a VSYS casi sin pérdida. En la simple, el Pico ya trae las resistencias que bajan su VBUS a 0 V; en la sofisticada lo hace R20. Es el circuito de la figura 10 del datasheet del Pico 2 W, con el mismo transistor (DMG2305UX).
-- **Carga:** MCP73831T-2ACI/OT (4,20 V), con R6 = 4,7 kΩ → unos 213 mA (I = 1000 / R6 en kΩ). Va bien para celdas de 450 mAh en adelante, así que la elección de la celda (CP-41) no frena el pedido; si se eligiera una más chica, se cambia R6. La luz roja (LED1) se prende mientras carga. Sin batería y con USB, la luz suele titilar: el MCP73831 busca una celda que no está.
+- **Carga:** MCP73831T-2ACI/OT (4,20 V), con R6 = 4,7 kΩ → unos 213 mA (I = 1000 / R6 en kΩ). Va bien para celdas de 450 mAh en adelante. Para la elegida, la 102050 de 1000 mAh (CP-41), es su carga estándar (0,2C): una carga completa lleva unas 5 a 6 h (estimado). Con una celda más chica, se cambia R6. La luz roja (LED1) se prende mientras carga. Sin batería y con USB, la luz suele titilar: el MCP73831 busca una celda que no está.
 - **Batería al revés:** Q3, un P-FET igual a Q1 puesto al revés, no conduce y no se quema nada. Bien puesta, conduce casi sin pérdida, también para cargar. Si además está enchufado el USB, el cargador ve una celda casi vacía y entra en precarga, con una corriente baja (el 10 % de la programada en la variante 2ACI: falta confirmarlo en la tabla de variantes del datasheet), que Q3 disipa sin problema.
 - **Motor:** se alimenta de VSYS, fuera del 3,3 V de los sensores, como fija `esquema_alimentacion.md` (en el banco andaba a 3,3 V: §3.6).
 - **El 3,3 V de los sensores:** en la simple, el del Pico (pin 36); en la sofisticada, el del AP2112K. Los FSR y el ADC usan el mismo riel, así que la lectura es ratiométrica.
@@ -206,7 +206,7 @@ Stock en JLCPCB del 2026-12-10; se vuelve a mirar al pedir. «Extendida» = piez
 
 C3 y C4 son del IMU; C5, de U3; C6–C9, de los FSR (punta, talón, medial, lateral); C10, de EN. **7 tipos de piezas extendidas** más el Pico 2 W.
 
-**Fuera de la placa:** BT1 (LiPo de una celda con protección y ficha JST-PH), FSR1–FSR4 (Interlink FSR 402 con cable y ficha JST-SH), M2 (el motor de hoy con cable y ficha JST-SH), SW1 (interruptor con cable y ficha JST-SH; por ejemplo SS-12D00-G3, C22355741).
+**Fuera de la placa:** BT1 (la LiPo 102050 de 1000 mAh del banco, con protección de 2 A; trae cables sueltos y se le suelda un cable con ficha JST-PH, con el rojo en el pin 1), FSR1–FSR4 (Interlink FSR 402 con cable y ficha JST-SH), M2 (el motor de hoy con cable y ficha JST-SH), SW1 (interruptor con cable y ficha JST-SH; por ejemplo SS-12D00-G3, C22355741).
 
 ### 4.3 Conexiones
 
@@ -446,9 +446,9 @@ Se revisaron las dos versiones contra los datasheets del Pico 2 W, el RM2, el IC
 - **Programar:** por el mismo USB-C, con el interruptor en ON. Si algún día no arranca: BOOT a GND y RUN a GND un instante (o BOOT a GND al enchufar).
 - **FSR:** cada uno a su conector (J3 punta, J4 talón, J5 medial, J6 lateral), en cualquier lugar del pie; se cambian por separado.
 - **Motor:** a J7, en cualquier lugar de la zapatilla.
-- **Batería:** a J2. Si se enchufa al revés, no prende y no se quema nada.
+- **Batería:** la LiPo 102050 de 1000 mAh (CP-41), a J2. Trae cables sueltos: se le suelda un cable con ficha JST-PH de 2 pines, de a un cable por vez y con termocontraíble, con el rojo en el «+» de la placa. Si se enchufa al revés, no prende y no se quema nada; se dan vuelta los terminales en la ficha.
 - **La carcasa** (la hacen ustedes):
-  - de plástico, sin metal cerca de la antena, y con la batería lejos de ella;
+  - de plástico, sin metal cerca de la antena, y con la batería lejos de ella (la 102050 mide 10 × 20 × 52 mm: no entra bajo el pie, así que en las plantillas la carcasa va en el lateral o el talón del zapato; en la sofisticada, la celda es 4 mm más larga que la placa);
   - tres tornillos M2 en cada una, con separadores; los que quedan cerca de la antena, de nylon;
   - el USB-C a la vista y ventanitas para las luces;
   - los cables sujetos a la entrada: las fichas JST-SH traban sólo por fricción;
@@ -491,7 +491,7 @@ El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10)
    - **ADR-035:** el interruptor accesible en EN, en las tres unidades (ADR-035 ponía un slide switch en serie sólo en la cintura y nada en la plantilla), y la batería con ficha en lugar de soldada;
    - **ADR-026 y ADR-030:** el ICM-45686 reemplaza al MPU-6050, con su interrupción en GP22;
    - **ADR-041:** en la sofisticada, los 4 FSR sin llave.
-2. **Las decisiones de CP-39 que esta propuesta responde:** (2) ICM-45686 por I²C; (3) las dos variantes: Pico 2 W (RP2350A) con llave y RP2350B directo; (4) interruptor en EN; (5) USB-C; (6) sin PSRAM; (7) ERM con NPN, como hoy; (8) una placa para las tres unidades. **Sigue abierta la (1):** dónde van la electrónica y la celda, ahora CP-41 (no frena el pedido: R6 sirve desde 450 mAh).
+2. **Las decisiones de CP-39 que esta propuesta responde:** (2) ICM-45686 por I²C; (3) las dos variantes: Pico 2 W (RP2350A) con llave y RP2350B directo; (4) interruptor en EN; (5) USB-C; (6) sin PSRAM; (7) ERM con NPN, como hoy; (8) una placa para las tres unidades. **La (1)**, dónde van la electrónica y la celda, pasó a CP-41 y se resolvió el 2026-12-24: la 102050 del banco, en la carcasa de cada unidad.
 3. **Motor (CP-01, resuelta):** vibrador de moneda de dos cables (ERM), que en el banco andaba a 3,3 V; en la placa va desde VSYS y el firmware limita el PWM (§3.6).
 4. **Lado (CP-40):** JP1 deja lista la opción (c).
 5. **Estado de la carga:** el firmware sabe si hay USB (aviso de USB), pero no si la carga terminó: eso lo muestra la luz roja. El ítem 5 del checklist pedía la señal del cargador en un GPIO. Si hace falta, se agrega con un divisor.

@@ -2,6 +2,13 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-24 — Batería de la placa v2: la 102050 del banco (CP-41)
+
+- **Tobías decidió usar las baterías que ya tienen**, si eran compatibles con las placas v2: la LiPo 102050 de 3,7 V y 1000 mAh, con protección (PCM) de 2 A. **Lo son sin cambiar nada:** el MCP73831 carga a 4,20 V y R6 = 4,7 kΩ da unos 213 mA, su carga estándar (0,2C); la autonomía estimada es de ~10 h. **CP-41 pasa a Resueltas.**
+- **Ficha:** las celdas traen cables sueltos y J2 es una JST-PH de 2 pines. A cada una se le suelda un cable con la ficha ya armada, con el rojo en el pin 1 («+» en la placa); los PCB no cambian.
+- **Dónde va:** con 10 mm de espesor no entra bajo el pie. Va en la carcasa de cada unidad; en las plantillas, en un módulo en el lateral o el talón del zapato.
+- Actualizados `placa_v2.md` (§3.2, §4.2, §8 y §11), `esquema_alimentacion.md` (§7, ítem 7), ADR-066 (consecuencias e índice), `memory.md` y `CLAUDE.md` (13 abiertas y 28 resueltas).
+
 ## 2026-12-22 — PCB de la placa v2 sofisticada, en 4 capas
 
 - **Tobías pidió retomar y hacer el PCB de la sofisticada** (la sesión anterior se cortó sin terminar).

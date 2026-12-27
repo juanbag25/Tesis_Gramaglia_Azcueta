@@ -78,7 +78,7 @@
 | 063 | Tipo de sujeto y pie de referencia | La interfaz registra sano (prueba) o afectado y el lado afectado; el pie de referencia del emparejado es el afectado (en los sanos, el izquierdo) y se copia en la sesión | aceptada |
 | 064 | Emparejado izquierda–derecha (CP-36) | Cada zancada del pie de referencia se empareja con la del otro pie cuyo IC cae adentro; sin par, ambigua o con pausa → no hay ciclo y queda marcada. Las features por pie se calculan siempre; las bilaterales sólo con par, nunca un 0 de relleno. Arranque e IC de baja confianza fuera del baseline; `no_crossover` adentro | aceptada |
 | 065 | Escalas de la muestra | Unidades físicas fijas, independientes del sensor: aceleración 1 mg, giro 0,1 °/s, ángulos 0,01°; FSR como **suma** de las 10 lecturas (0 a 40.950). Cuantización igual en C y en Python (mitades lejos de cero, saturación en ±32.767, −32.768 = sin dato). Detalles del contrato v1 que fija el código | aceptada |
-| 066 | Placa v2 (CP-39) | Dos versiones que arma JLCPCB: **simple** (Pico 2 W soldado sobre una placa base, 2 capas) y **sofisticada** (RP2350B + RM2); en las dos, USB-C, MCP73831, interruptor en EN, ICM-45686 por I²C, un JST-SH por FSR y motor ERM con NPN desde VSYS. Revisa ADR-026, 030, 035 y 041; resuelve CP-01. Pedido: 6 + 4. Batería → CP-41 | aceptada |
+| 066 | Placa v2 (CP-39) | Dos versiones que arma JLCPCB: **simple** (Pico 2 W soldado sobre una placa base, 2 capas) y **sofisticada** (RP2350B + RM2); en las dos, USB-C, MCP73831, interruptor en EN, ICM-45686 por I²C, un JST-SH por FSR y motor ERM con NPN desde VSYS. Revisa ADR-026, 030, 035 y 041; resuelve CP-01. Pedido: 6 + 4. Batería: la 102050 del banco (CP-41) | aceptada |
 
 ---
 
@@ -2308,6 +2308,7 @@ Dato relevado el 2026-10-17: el bootrom del RP2350 maneja **tablas de particione
 - El checklist de `esquema_alimentacion.md` §7 queda resuelto por la placa, salvo el ítem 7 (la batería, CP-41). El prototipo de banco sigue para las capturas exploratorias (`plan_implementacion.md`).
 - Cambiar de placa obliga a rehacer el baseline (ADR-058): conviene que la captura operativa ya use la placa nueva.
 - Si los 4 MB de la simple alcanzan para el OTA A/B lo dice la prueba B1 del plan.
+- **Batería (CP-41, resuelta el 2026-12-24):** la LiPo 102050 de 1000 mAh del banco, en las tres unidades, en la carcasa (no entra bajo el pie). La placa no cambia: R6 da su carga estándar (0,2C) y la celda trae su propia protección. Como viene con cables sueltos, se le suelda un cable con ficha JST-PH.
 
 **Referencia.** CP-39, CP-01, CP-40, CP-41; `docs/arquitectura/placa_v2.md`; `placa_v2_propuesta.md` (histórica); `esquema_alimentacion.md` §6-7; ADR-026, ADR-030, ADR-035, ADR-041, ADR-058, ADR-065.
 
