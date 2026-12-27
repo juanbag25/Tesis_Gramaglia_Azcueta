@@ -1,0 +1,23 @@
+﻿Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package / Footprint,Type,Notes
+1,"C1, C2",2,Samsung Electro-Mechanics,CL10A475KO8NNNC,Capacitor 4.7uF X5R 0603,C_0603_1608Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+2,"C3, C4, C5, C6, C7, C8, C9, C10",8,Samsung Electro-Mechanics,CL05B104KO5NNNC,Capacitor 100nF X7R 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+3,"D1, D2",2,CJ (Jiangsu Changjing),B5819W,Schottky diode 40V 1A SOD-123,D_SOD-123,SMD,"Equivalent OK: B5819W, same package."
+4,J1,1,Korean Hroparts Elec (HRO),TYPE-C-31-M-12,USB-C receptacle 16-pin SMD,USB_C_Receptacle_HRO_TYPE-C-31-M-12,SMD,"Exact part only, no substitution."
+5,J2,1,XKB / equivalent,XY-S2B-PH-SM4-TB,JST PH 2-pin 2.0mm SMD right-angle header (battery),JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal,SMD,JST S2B-PH-SM4-TB(LF)(SN) or pin-compatible equivalent. Mind pin 1 = +.
+6,J3,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+7,J4,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+8,J5,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+9,J6,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+10,J7,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+11,J8,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+12,LED1,1,Hubei KENTO,KT-0603R,LED red 0603,LED_0603_1608Metric,SMD,Equivalent OK: red LED 0603.
+13,M1,1,Raspberry Pi,SC1633,"Raspberry Pi Pico 2 W, WITHOUT headers, soldered flat as SMD module",RaspberryPi_Pico_2_W_SMD,SMD,"Exact part only, no substitution. Castellated module placed flat on its pads."
+14,"Q1, Q3",2,Diodes Incorporated,DMG2305UX-7,P-MOSFET -20V SOT-23,SOT-23,SMD,"Exact part only, no substitution."
+15,Q2,1,CJ (Jiangsu Changjing),MMBT2222A,NPN transistor SOT-23,SOT-23,SMD,"Equivalent OK: MMBT2222A, SOT-23."
+16,"R1, R2, R3, R4",4,UNI-ROYAL,0402WGF1002TCE,Resistor 10k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+17,"R5, R7",2,UNI-ROYAL,0402WGF1001TCE,Resistor 1k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+18,"R6, R10, R11",3,UNI-ROYAL,0402WGF4701TCE,Resistor 4.7k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+19,"R8, R9",2,UNI-ROYAL,0402WGF5101TCE,Resistor 5.1k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+20,U1,1,Microchip,MCP73831T-2ACI/OT,Li-Po charger 4.20V SOT-23-5,SOT-23-5,SMD,"Exact part only, no substitution."
+21,U2,1,TDK InvenSense,ICM-45686,"6-axis IMU, LGA-14 3x2.5mm",LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,SMD,"Exact part only, no substitution."
+22,U3,1,UMW or Texas Instruments,SN74LVC1G3157DBVR,SPDT analog switch SOT-23-6,SOT-23-6,SMD,SN74LVC1G3157DBVR from TI or UMW.

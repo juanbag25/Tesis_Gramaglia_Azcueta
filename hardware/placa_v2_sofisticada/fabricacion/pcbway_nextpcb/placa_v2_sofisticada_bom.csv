@@ -1,0 +1,40 @@
+﻿Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package / Footprint,Type,Notes
+1,"C1, C2",2,Samsung Electro-Mechanics,CL10A475KO8NNNC,Capacitor 4.7uF X5R 0603,C_0603_1608Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+2,"C3, C4",2,FH (Guangdong Fenghua),0402CG150J500NT,Capacitor 15pF C0G 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+3,"C5, C6",2,Samsung Electro-Mechanics,CL05A475MP5NRNC,Capacitor 4.7uF X5R 0402,C_0402_ancho_RPi,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+4,C7,1,Samsung Electro-Mechanics,CL05A475MP5NRNC,Capacitor 4.7uF X5R 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+5,"C8, C9, C10, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, C24, C28, C29, C30, C31, C32, C33, C34, C35",23,Samsung Electro-Mechanics,CL05B104KO5NNNC,Capacitor 100nF X7R 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+6,C22,1,Samsung Electro-Mechanics,CL05A225MQ5NSNC,Capacitor 2.2uF X5R 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+7,"C23, C25, C27",3,Samsung Electro-Mechanics,CL10A106KP8NNNC,Capacitor 10uF X5R 0603,C_0603_1608Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+8,C26,1,Samsung Electro-Mechanics,CL05A105KA5NQNC,Capacitor 1uF X5R 0402,C_0402_1005Metric,SMD,"Equivalent OK: same value, package and dielectric/tolerance, equal or higher voltage rating."
+9,"D1, D2",2,CJ (Jiangsu Changjing),B5819W,Schottky diode 40V 1A SOD-123,D_SOD-123,SMD,"Equivalent OK: B5819W, same package."
+10,J1,1,Korean Hroparts Elec (HRO),TYPE-C-31-M-12,USB-C receptacle 16-pin SMD,USB_C_Receptacle_HRO_TYPE-C-31-M-12,SMD,"Exact part only, no substitution."
+11,J2,1,XKB / equivalent,XY-S2B-PH-SM4-TB,JST PH 2-pin 2.0mm SMD right-angle header (battery),JST_PH_S2B-PH-SM4-TB_1x02-1MP_P2.00mm_Horizontal,SMD,JST S2B-PH-SM4-TB(LF)(SN) or pin-compatible equivalent. Mind pin 1 = +.
+12,J3,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+13,J4,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+14,J5,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+15,J6,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+16,J7,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+17,J8,1,JST,SM02B-SRSS-TB,JST SH 2-pin 1.0mm SMD right-angle header,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SMD,JST original SM02B-SRSS-TB(LF)(SN).
+18,L1,1,Abracon,AOTA-B201610S3R3-101-T,Inductor 3.3uH 2016,L_Abracon_AOTA-B201610,SMD,"Exact part only, no substitution."
+19,LED1,1,Hubei KENTO,KT-0603R,LED red 0603,LED_0603_1608Metric,SMD,Equivalent OK: red LED 0603.
+20,LED2,1,Hubei KENTO,KT-0603YG,LED green 0603,LED_0603_1608Metric,SMD,Equivalent OK: green LED 0603.
+21,"Q1, Q3",2,Diodes Incorporated,DMG2305UX-7,P-MOSFET -20V SOT-23,SOT-23,SMD,"Exact part only, no substitution."
+22,Q2,1,CJ (Jiangsu Changjing),MMBT2222A,NPN transistor SOT-23,SOT-23,SMD,"Equivalent OK: MMBT2222A, SOT-23."
+23,"R1, R2, R3, R4, R18, R24, R25",7,UNI-ROYAL,0402WGF1002TCE,Resistor 10k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+24,"R5, R7, R13, R16, R26",5,UNI-ROYAL,0402WGF1001TCE,Resistor 1k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+25,"R6, R10, R11",3,UNI-ROYAL,0402WGF4701TCE,Resistor 4.7k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+26,"R8, R9",2,UNI-ROYAL,0402WGF5101TCE,Resistor 5.1k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+27,R12,1,UNI-ROYAL,0402WGF330JTCE,Resistor 33 ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+28,"R14, R15",2,UNI-ROYAL,0402WGF270JTCE,Resistor 27 ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+29,R17,1,UNI-ROYAL,0402WGF4700TCE,Resistor 470 ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+30,R19,1,UNI-ROYAL,0402WGF2000TCE,Resistor 200 ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+31,"R20, R21, R23",3,UNI-ROYAL,0402WGF1003TCE,Resistor 100k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+32,R22,1,UNI-ROYAL,0402WGF2003TCE,Resistor 200k ohm 1% 0402,R_0402_1005Metric,SMD,"Equivalent OK: same value, 0402, 1% or better."
+33,U1,1,Raspberry Pi,RP2350B,"Microcontroller RP2350B, QFN-80 10x10mm",QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm_ThermalVias,SMD,"Exact part only, no substitution."
+34,U2,1,Winbond,W25Q128JVPIQ,QSPI flash 128Mbit WSON-8 6x5mm,WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm,SMD,"Exact part only, no substitution."
+35,U3,1,Raspberry Pi,SC1169,"Raspberry Pi Radio Module 2 (RM2), RMC20452T",RaspberryPi_RM2,SMD,"Exact part only, no substitution."
+36,U4,1,Microchip,MCP73831T-2ACI/OT,Li-Po charger 4.20V SOT-23-5,SOT-23-5,SMD,"Exact part only, no substitution."
+37,U5,1,Diodes Incorporated,AP2112K-3.3TRG1,LDO 3.3V 600mA SOT-23-5,SOT-23-5,SMD,"Exact part only, no substitution."
+38,U6,1,TDK InvenSense,ICM-45686,"6-axis IMU, LGA-14 3x2.5mm",LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,SMD,"Exact part only, no substitution."
+39,Y1,1,Abracon,ABM8-272-T3,Crystal 12MHz 3225,Crystal_SMD_3225-4Pin_3.2x2.5mm,SMD,"Exact part only, no substitution."
