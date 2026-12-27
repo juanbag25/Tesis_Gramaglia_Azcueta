@@ -29,7 +29,7 @@
 **Blobs:** `raw_blobs` (crudo continuo en Parquet) y `anomaly_raw_snippets` (crudo puntual retenido ante anomalía, con FK a su score).
 **Registry y ciclo de vida:** `models` (clase L/E/H/W, `inference_target`, `retrain_target`, versión, linaje, sesión que la produjo, métricas, artefacto), `session_models` (qué modelos se provisionaron en cada sesión — ADR-059), `model_deployments` (qué corre en cada micro), `firmware_images` (OTA A/B), `retrain_jobs` (orquestación).
 
-**Esquema ejecutable:** cambia **sólo** por **migraciones versionadas** (`src/db/supabase/migrations/`, CLI de Supabase) y se lee en **`src/db/schema.sql`**, que pasa a ser un **snapshot generado** (ADR-045, revisa ADR-037) — tablas, índices, particiones, grants, RLS y políticas. Hoy, antes de que exista la base, `schema.sql` es el diseño: el día que se cree pasa a ser la migración base (§1.7). El maestro §11 mantiene sólo el mapa de entidades. Diagrama ER: `../esquema_base_de_datos.mermaid`.
+**Esquema ejecutable:** cambia **sólo** por **migraciones versionadas** (`src/db/supabase/migrations/`, CLI de Supabase) y se lee en **`src/db/schema.sql`**, un **snapshot generado** (ADR-045, revisa ADR-037) — tablas, índices, grants, RLS y políticas (§1.7). El maestro §11 mantiene sólo el mapa de entidades. Diagrama ER: `../esquema_base_de_datos.mermaid`.
 
 ### 1.2 `feature_vectors` — jsonb + columnas generadas [ADR-031, resuelve CP-05]
 
@@ -57,7 +57,7 @@ Una fila = **un vector de features por zancada** (con `time`, `session_id`, `pat
 Las cinco tablas de series —`strides`, `gait_events`, `feature_vectors`, `anomaly_scores` y `device_status` (ADR-059)— usan **particionado nativo** de Postgres 17: una partición por **mes de inicio de la sesión**. Cada fila lleva `session_started_at`, una copia de `sessions.started_at`, que es la clave de partición.
 
 - **Por qué el inicio de la sesión y no la hora del dato:** la sesión queda entera en una partición; reenviar datos no duplica, porque la clave no depende de la hora corregida por la sincronización; y las FK entre series usan el mismo valor en las dos puntas (§1.6).
-- **`pg_partman`** crea las particiones por adelantado (cuatro meses) más una *default*; **`pg_cron`** corre el mantenimiento todos los días y, después, la rutina que cierra las particiones nuevas (§2).
+- **`pg_partman`** crea las particiones por adelantado (cuatro meses) más una *default*; **`pg_cron`** corre el mantenimiento todos los días y, después, la rutina que cierra las particiones nuevas (§2). Las cinco tablas llevan `infinite_time_partitions`: sin eso, `pg_partman` sólo agrega meses a las tablas que ya recibieron datos, y a los cuatro meses las filas de una tabla que venía vacía (`anomaly_scores`, por ejemplo) irían a parar a la *default*.
 - **Sin retención automática:** las series se conservan; el crudo sigue la retención de §1.4. El archivo en frío de particiones viejas queda para la máxima (**CP-32**).
 - **Lo que se dejó:** TimescaleDB, deprecado en Supabase sobre Postgres 17 y, en la edición Apache que ofrecía Supabase, sin continuous aggregates ni compresión. En las consultas, `time_bucket()` se reemplaza por `date_bin()` o `date_trunc()`.
 
@@ -81,8 +81,8 @@ La **zancada** es una entidad: cada fila de `strides` es una zancada de un pie, 
 El esquema cambia **sólo** con una **migración nueva**: `src/db/supabase/migrations/<timestamp>_<nombre>.sql`, con la CLI de Supabase (`--workdir src/db`). Una migración aplicada **no se edita**, y nadie toca la base remota a mano.
 
 - **CI (GitHub Actions), en cada push:** base efímera → todas las migraciones desde cero → tests pgTAP (§2) → regenera `schema.sql` y falla si difiere → si es `master` y todo pasó, `db push` al proyecto remoto. Las migraciones las aplica CI, no una persona: dos `push` desde computadoras distintas chocan.
-- **`schema.sql`** es el snapshot para leer el esquema, generado sin las particiones hijas (sus nombres dependen de la fecha). Hoy, antes de crear la base, es el diseño; el día que se cree, su contenido pasa a ser la migración base.
-- **Requisitos:** Docker y la CLI de Supabase en las dos computadoras. `seed.sql` y los tests usan sólo datos sintéticos, nunca de pacientes reales.
+- **`schema.sql`** es el snapshot para leer el esquema, generado sin las particiones hijas (sus nombres dependen de la fecha).
+- **Requisitos:** Docker, Node y uv en las dos computadoras; la CLI va anclada en `src/db/package-lock.json` y todo se corre con `src/db/scripts/db.py`. `seed.sql` y los tests usan sólo datos sintéticos, nunca de pacientes reales.
 
 ---
 
@@ -92,7 +92,8 @@ El esquema cambia **sólo** con una **migración nueva**: `src/db/supabase/migra
 
 - **Aislamiento por paciente (RLS):** **Row-Level Security habilitado en todas las tablas con `patient_id`**, con políticas que filtran por una **tabla de pertenencia `patient_access`** (`user_id`, `patient_id`, `role ∈ {owner, clinician, patient}`). La base misma filtra las filas: la app no puede pedir de más. En la **mínima** hay un solo usuario (investigador = `owner`) con acceso a los pacientes del estudio; en la **máxima** se suman filas `clinician`/`patient` **sin cambiar el esquema**.
 - **Worker con `service_role`:** saltea RLS por diseño (corre en backend seguro, **nunca** en el cliente).
-- **Exposición por la Data API [ADR-047]:** ninguna tabla se expone sin **grant explícito** (Supabase dejó de hacerlo por defecto). `anon`: nada. `authenticated`: lee lo que la RLS le deja y escribe lo que escribe el host, **sin borrar**; `firmware_images` y `patient_access`, sólo lectura; los pacientes se dan de alta con la función `create_patient()`, que crea el paciente y su acceso `owner` en un paso (ADR-059). `service_role`: todo. **RLS en todas las tablas expuestas**, también en `devices`, `model_deployments` y `firmware_images`. La función de las políticas vive en el esquema `private`, fuera de la API, y se evalúa una vez por consulta. Las **particiones** quedan sin grants y con RLS: todo acceso pasa por la tabla madre.
+- **Exposición por la Data API [ADR-047]:** ninguna tabla se expone sin **grant explícito** (Supabase dejó de hacerlo por defecto). `anon`: nada. `authenticated`: lee lo que la RLS le deja y escribe lo que escribe el host, **sin borrar**; `firmware_images` y `patient_access`, sólo lectura; los pacientes se dan de alta con la función `create_patient()`, que crea el paciente y su acceso `owner` en un paso (ADR-059). `service_role`: todo. **RLS en todas las tablas expuestas**, también en `devices`, `model_deployments` y `firmware_images`. La función de las políticas vive en el esquema `private`, fuera de la API, y se evalúa una vez por consulta. Las **particiones** quedan sin grants y con RLS: todo acceso pasa por la tabla madre. A una tabla nueva, Supabase le sigue dando a los roles de la API `TRUNCATE` y otros permisos que la RLS no frena: la migración base se los quita y un test lo verifica.
+- **Storage:** tres buckets privados. En `raw` y `models`, el investigador sólo lee y escribe adentro de la carpeta de un paciente al que tiene acceso —la ruta empieza con el `patient_id` (ADR-055)—; un artefacto de modelo ya subido no se puede pisar; `firmware` es de sólo lectura, y borrar queda para `service_role`.
 - **Tests en CI [ADR-047]:** una suite pgTAP verifica en cada push el aislamiento entre pacientes, que `anon` no lea nada, la RLS de todas las tablas y particiones, que las particiones no tengan grants, el rechazo de filas huérfanas y que reenviar un lote no duplique.
 - **En tránsito:** WPA2 en el enlace plantillas↔cintura; **BLE LE Secure Connections** en cintura↔host; **HTTPS/TLS** hacia Supabase.
 - **En reposo:** cifrado de base y object storage gestionado por la plataforma; artefactos validados por **checksum**.
@@ -217,6 +218,6 @@ ADR-006 (Supabase), ADR-007 (modelo de datos en tres capas; capa de series revis
 - **CP-18 — Ratificación del nivel de seguridad/ética** con el comité (consentimiento, anonimización, auditoría, nivel de pairing).
 - **Framework del dashboard** y **stack de la app móvil** (ambos, máxima — ADR-033).
 - **Salidas clínicas concretas:** dónde se computan WBA/PSV, el modelo de Jung, los Z-scores y los heatmaps (worker vs dashboard).
-- **Crear la base** (ADR-045 — la herramienta ya está decidida): `supabase init` en `src/db/`, la migración base desde `schema.sql`, los buckets del storage con sus políticas (crudo, modelos y firmware), la suite pgTAP de ADR-047, el script del snapshot y el workflow de CI. Es el primer paso de la implementación de la base y tiene que estar **antes de la primera captura**.
+- **Crear la base remota** (compuerta G1 del plan): el proyecto de Supabase en Postgres 17 y el `db push` desde CI. La cuenta y los secretos los configuran los autores, y tiene que estar **antes de la primera captura**. La base local —migración base, buckets, pgTAP, snapshot y CI— ya está (`src/db/README.md`).
 - **CP-32 — Archivo en frío de las series** (máxima): cuándo y cómo se archivan las particiones viejas.
 - **CP-20 — Columnas generadas `STORED`** sobre `features` (ADR-031): qué features se materializan depende de que se congele el `feature_set_version` y de qué grafique el dashboard (diferido a la máxima). *(El resto del esquema —RLS + `patient_access`, `sessions.host_type`, `feedback_config`, fases de captura— ya está escrito en `src/db/schema.sql`.)*

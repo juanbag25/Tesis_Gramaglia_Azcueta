@@ -1,0 +1,8 @@
+{
+  "name": "marcha-db",
+  "private": true,
+  "description": "Ancla la version de la CLI de Supabase, que fija a su vez la del Postgres local (ADR-045).",
+  "devDependencies": {
+    "supabase": "3.8.0"
+  }
+}

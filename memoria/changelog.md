@@ -2,6 +2,18 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-27 — Etapa 2, bloque 1: la base local existe (ADR-044 a 047)
+
+- **Migración base** (`src/db/supabase/migrations/`): el diseño de `schema.sql` corrió por primera vez contra una base (PostgreSQL 17.12, `pg_partman` 5.3.1, `pg_cron` 1.6.4) y ninguna tabla cambió. Se le sumó:
+  - el **storage**: buckets privados `raw`, `models` y `firmware`. El investigador lee y escribe sólo en la carpeta de un paciente accesible (la ruta empieza con el `patient_id`, ADR-055), un modelo subido no se pisa, `firmware` es de sólo lectura y nadie borra;
+  - `infinite_time_partitions` en las cinco series: sin eso, `pg_partman` no agrega meses a una tabla que todavía no recibió datos;
+  - quitarles a los roles de la API los permisos que Supabase deja en cada tabla nueva: `TRUNCATE`, entre otros, que la RLS no frena.
+- **Seed y tests:** `seed.sql` crea el usuario del investigador y tres pacientes sintéticos. La suite pgTAP de ADR-047 son 5 archivos y ~380 chequeos; se la probó con 12 roturas a propósito y detectó las 12.
+- **`src/db/scripts/db.py`:** levanta, rehace, prueba y apaga la base local, crea migraciones y genera `schema.sql`, que desde hoy es el **snapshot** y no se edita a mano.
+- **CI:** trabajo nuevo `base` (base efímera, migraciones desde cero, pgTAP y chequeo del snapshot). El `db push` queda para cuando exista el proyecto remoto (G1).
+- **Herramientas (OK de Juan):** CLI de Supabase 3.8.0 anclada con npm y lockfile en `src/db/`; imágenes reducidas en las computadoras y normales en CI; corren sólo la base, el login, la API y el storage. Nota en ADR-045 con los comandos que cambiaron en la serie 3.x.
+- **Docs:** `src/db/README.md`, ADR-045 (nota), Vista 4 (§1.1, §1.5, §1.7, §2 y pendientes), maestro §11, `stack_tecnologico.md`, `CLAUDE.md`, `README.md` y `memory.md`: la base local ya existe.
+
 ## 2026-12-27 — Se avanza con los PCB actuales; la placa v2 entra cuando llegue
 
 - **Decisión de Juan:** se trabaja con los PCB que ya están hechos (Pico 2 W, MPU-6050 y 2 FSR). Las placas v2 (ADR-066) llegan en unos dos meses y no condicionan ninguna etapa. No cambian el orden de las etapas ni el diseño.

@@ -1,535 +1,32 @@
--- Esquema de la base — Sistema de plantillas inteligentes de marcha (post-ACV)
--- Plataforma: Supabase sobre Postgres 17 (ADR-006, ADR-044): series con particionado nativo +
--- pg_partman + pg_cron; object storage para el crudo y los artefactos; auth.
+-- GENERADO: no editar a mano (ADR-045).
 --
--- ESTADO DE ESTE ARCHIVO (ADR-045). Es la ULTIMA version escrita a mano: el diseno de
--- ADR-044 (particionado), ADR-046 (identidad de las series) y ADR-047 (grants y RLS), con
--- los ajustes de ADR-049 (fin de sesion), ADR-053 (artefactos), ADR-055 (crudo), ADR-056 (hora)
--- y los de la revision previa a implementar: ADR-059 (alta de pacientes, feedback por tipo de
--- detector, vinculo sesion-modelo, canal de estado), ADR-061 (registro de la sincronizacion),
--- ADR-062 (calibracion de los FSR por sesion) y ADR-063 (tipo de sujeto y pie de referencia).
--- Todavia no se corrio contra una base: se valida al crear la migracion base.
--- Cuando se cree la base, este contenido pasa a ser la migracion base
--- (src/db/supabase/migrations/<timestamp>_baseline.sql) y el esquema cambia SOLO con
--- migraciones nuevas. Desde ese momento este archivo es un snapshot GENERADO desde la base
--- que arman las migraciones (sin las particiones hijas): no se edita a mano.
+-- Foto del esquema que arman las migraciones de src/db/supabase/migrations/, para leerlo de un
+-- vistazo. La regenera `uv run src/db/scripts/db.py snapshot`, y CI falla si no coincide con las
+-- migraciones. Para cambiar el esquema se agrega una migracion (src/db/README.md).
 --
--- Definicion conceptual del backend: docs/arquitectura/vistas/4_vista_backend_app.md.
--- Mapa de entidades: maestro §11. Diagrama ER: docs/arquitectura/esquema_base_de_datos.mermaid.
---
--- El crudo continuo (100 Hz) NO entra a la base: va como Parquet a object storage, un archivo
--- por sesion, equipo y tramo, y se referencia desde raw_blobs (ADR-008, ADR-042, ADR-055).
+-- Lo que no aparece aca esta en las migraciones, junto con los comentarios que explican cada tabla:
+-- las particiones de cada mes (sus nombres dependen de la fecha), las extensiones, la configuracion
+-- de pg_partman, los trabajos de pg_cron y los buckets del storage con sus politicas.
 
--- ============================================================
--- Extensiones y esquemas
--- ============================================================
-create schema if not exists partman;
-create extension if not exists pg_partman with schema partman;  -- particiones por adelantado (ADR-044)
-create extension if not exists pg_cron;                         -- mantenimiento programado (ADR-044)
 
--- Esquema NO expuesto por la Data API: funciones auxiliares de las politicas (ADR-047).
-create schema if not exists private;
+CREATE SCHEMA IF NOT EXISTS private;
+CREATE SCHEMA IF NOT EXISTS public;
 
--- ============================================================
--- Metadata relacional
--- ============================================================
-create table patients (
-  id uuid primary key default gen_random_uuid(),
-  external_code text unique,            -- codigo anonimo, no PII directa (ADR-032)
-  birth_year int,
-  sex text,
-  -- Tipo de sujeto y lado afectado (ADR-063): los carga la interfaz al dar de alta y se pueden
-  -- corregir. healthy = voluntario sano (prueba); affected = paciente, con su lado afectado.
-  cohort text not null check (cohort in ('healthy','affected')),
-  affected_side text check (affected_side in ('left','right')),
-  clinical_notes jsonb,
-  created_at timestamptz default now(),
-  constraint patients_affected_side_ck check (
-    (cohort = 'affected' and affected_side is not null)
-    or (cohort = 'healthy' and affected_side is null))
-);
+COMMENT ON SCHEMA public IS 'standard public schema';
 
-create table devices (
-  id uuid primary key default gen_random_uuid(),
-  role text check (role in ('insole_left','insole_right','waist')),
-  -- Identificador unico de la placa (p. ej. el ID unico del RP2350), que el micro reporta al
-  -- conectar: es lo que le dice al host que fila es la unidad conectada (ADR-059).
-  hw_uid text unique,
-  hw_revision text,
-  firmware_version text,
-  created_at timestamptz default now()
-);
-
--- Fases de captura (ADR-005 rev c):
---   exploratory  = crudo-solo; las features se calculan off-device (Python).
---   operational  = el micro calcula features + se sube crudo (incluye calibracion/baseline).
---   edge         = uso real: features/eventos/scores en vivo + crudo por snippet ante anomalia.
--- host_type es SOLO trazabilidad del dataset: el micro es agnostico al tipo de central (ADR-034).
-create table sessions (
-  id uuid primary key default gen_random_uuid(),
-  patient_id uuid not null references patients(id),
-  mode text not null check (mode in ('exploratory','operational','edge')),
-  feature_set_version text,
-  environment text,                     -- 'lab','clinic','home'
-  device_set jsonb,                     -- {left, right, waist device ids}
-  host_type text check (host_type in ('laptop','mobile')),
-  host_app_version text,
-  -- adaptation_enabled: la adaptacion online (clase L) se prende/apaga POR SESION desde la UI
-  -- (ADR-043 rev). false = corre congelada en la version vigente y el check-in NO produce version
-  -- nueva; true = arranca en N y produce EXACTAMENTE UNA version nueva al cerrar (parent_version=N).
-  -- Es lo que habilita la comparacion pareada con y sin adaptacion.
-  adaptation_enabled boolean not null default true,
-  -- Pie de referencia del emparejado de zancadas (ADR-063, SPEC-05): el lado afectado del
-  -- paciente; en los sanos, el izquierdo. El host lo copia al abrir la sesion, para que una
-  -- sesion ya grabada no cambie si despues se corrige el dato del paciente.
-  reference_foot text not null check (reference_foot in ('left','right')),
-  -- Calibracion de los FSR de la sesion (ADR-062), en cuentas del ADC: por pie, el cero (sentado,
-  -- pies en el aire) y la carga de pie (parado) de cada FSR y de F_total, los umbrales F_on/F_off
-  -- que salen de ahi y los porcentajes usados. La mide la fase 5; el host la escribe al crear la
-  -- fila (fase 7).
-  fsr_calibration jsonb,
-  -- started_at: inicio de la sesion (fase 7 del pipeline, ADR-043 rev). Cada fila de las series
-  -- lo copia como session_started_at, que es la clave de particion (ADR-044): no cambia nunca.
-  started_at timestamptz not null default now(),
-  ended_at timestamptz,
-  -- Por que termino la sesion (ADR-049). En la minima un corte de enlace o un reinicio la
-  -- cierran; 'unclean' = la cerro el host porque nadie la cerro (apagado sin close()).
-  end_reason text check (end_reason in ('normal','link_lost','insole_lost','reboot','unclean')),
-  -- Sesion de la que esta es continuacion, tras un corte o un reinicio (ADR-049).
-  continues_session_id uuid references sessions(id),
-  -- Recta de la hora (ADR-056): utc = clock_t0_utc + (t_device - clock_t0_device) * (1 + clock_drift_ppm/1e6).
-  -- t_device es la cuenta en us de la cintura. La ajusta el host intercambiando la hora con la
-  -- cintura durante la sesion; aca queda la recta final, para poder rehacer la conversion.
-  clock_t0_device bigint,
-  clock_t0_utc timestamptz,
-  clock_drift_ppm double precision,
-  clock_fit_rmse_us real,               -- residuo del ajuste: calidad de la conversion
-  -- Config de feedback que se provisiono en la sesion (ADR-059). La FK se agrega despues de crear
-  -- feedback_config. Los modelos provisionados van en session_models.
-  feedback_config_id uuid,
-  notes text,
-  -- Ancla de las FK compuestas de las series (ADR-046): una fila no puede declarar el paciente
-  -- ni la fecha de otra sesion.
-  constraint sessions_id_patient_start_uq unique (id, patient_id, started_at)
-);
-
--- Pertenencia user -> patient -> rol: la base de toda la RLS (ADR-032).
--- Minima: un solo owner (el investigador). Maxima: se suman filas clinician/patient
--- SIN cambiar el esquema. El nivel formal (consentimiento, auditoria) es CP-18.
-create table patient_access (
-  user_id uuid not null,                        -- auth.users(id)
-  patient_id uuid not null references patients(id) on delete cascade,
-  role text not null check (role in ('owner','clinician','patient')),
-  granted_at timestamptz default now(),
-  primary key (user_id, patient_id)
-);
-
--- ============================================================
--- Crudo (referenciado a object storage)
--- ============================================================
--- Un archivo Parquet por sesion, equipo y tramo de unos minutos (ADR-055), en
--- raw/{patient_id}/{session_id}/{equipo}/{kind}/{tramo}.parquet. Volver a subir un tramo no duplica:
--- (session_id, device_id, kind, chunk_index) es unica. kind distingue las muestras del registro
--- de la sincronizacion (beacons recibidos y correcciones aplicadas por cada plantilla — ADR-061).
-create table raw_blobs (
-  id uuid primary key default gen_random_uuid(),
-  session_id uuid not null references sessions(id),
-  device_id uuid not null references devices(id),
-  kind text not null default 'samples' check (kind in ('samples','sync')),
-  chunk_index int not null,             -- numero de tramo dentro de la sesion, el equipo y el tipo
-  storage_url text,                     -- object storage (Parquet)
-  format text default 'parquet',
-  start_time timestamptz,
-  end_time timestamptz,
-  n_samples bigint,
-  checksum text,                        -- SHA-256 del archivo
-  constraint raw_blobs_chunk_uq unique (session_id, device_id, kind, chunk_index)
-);
-
--- ============================================================
--- Registry de modelos (respaldo + ruteo L/E/H/W)
--- ============================================================
-create table models (
-  id uuid primary key default gen_random_uuid(),
-  patient_id uuid references patients(id),   -- null = modelo global: no produce scores (ADR-046)
-  algo text,                                 -- 'mahalanobis','dense_ae','lstm_ae','iforest'...
-  class text check (class in ('L','E','H','W')),
-  inference_target text check (inference_target in ('hub','host','worker')),
-  retrain_target text check (retrain_target in ('micro','worker')),
-  granularity text check (granularity in ('online','periodic','async')),
-  version int,
-  parent_version int,
-  feature_set_version text,
-  artifact_url text,                         -- object storage
-  -- Todo artefacto es el sobre de ADR-053: cabecera (tipo, model_id, patient_id, version,
-  -- feature_set_version) + contenido segun el algo + SHA-256 al final. Un formato nuevo entra
-  -- por migracion.
-  artifact_format text check (artifact_format in ('envelope_v1')),
-  checksum text,                             -- SHA-256 del sobre: la misma huella en registry, OTA y flash
-  metrics jsonb,                             -- {auc, threshold, ...}
-  status text check (status in ('active','shadow','archived','rolled_back')),
-  -- Sesion que produjo esta version (ADR-059): la de calibracion para la version 1 (ADR-057) o la
-  -- sesion adaptada para la N+1 (ADR-043 rev). Null si la entreno el worker con varias sesiones.
-  source_session_id uuid references sessions(id),
-  created_at timestamptz default now(),
-  deployed_at timestamptz,
-  -- Una version por (paciente, algoritmo): con una version nueva por sesion adaptada
-  -- (ADR-043 rev) la colision deja de ser hipotetica.
-  constraint models_patient_algo_version_uq unique (patient_id, algo, version),
-  -- Ancla de la FK anomaly_scores (model_id, patient_id) -> models (id, patient_id):
-  -- un score no puede calcularse con el modelo de OTRO paciente (ADR-043 rev, ADR-046).
-  constraint models_id_patient_uq unique (id, patient_id)
-);
-
--- "La version vigente" de cada detector de un paciente es la unica con status 'active' (ADR-059):
--- es la que se provisiona y la que usa el feedback.
-create unique index models_active_uq on models (patient_id, algo) where status = 'active';
-
-create table model_deployments (
-  id uuid primary key default gen_random_uuid(),
-  model_id uuid references models(id),
-  device_id uuid references devices(id),
-  deployed_at timestamptz default now(),
-  status text check (status in ('active','rolled_back')),
-  rolled_back_at timestamptz
-);
-
--- Que modelos se provisionaron en cada sesion (ADR-059). provision() puede llevar varios (p. ej.
--- Mahalanobis como sensor de drift + el detector del feedback). Junto con models.source_session_id
--- es lo que permite saber con que version corrio cada sesion y que sesion produjo cada version:
--- la base de la comparacion con y sin adaptacion (ADR-043 rev).
-create table session_models (
-  session_id uuid not null references sessions(id),
-  model_id uuid not null references models(id),
-  primary key (session_id, model_id)
-);
-
-create table firmware_images (
-  id uuid primary key default gen_random_uuid(),
-  version text,
-  target_role text check (target_role in ('insole','waist')),
-  storage_url text,
-  checksum text,                        -- SHA-256 de la imagen; la anuncia y verifica el OTA (ADR-052)
-  created_at timestamptz default now()
-);
-
-create table retrain_jobs (
-  id uuid primary key default gen_random_uuid(),
-  trigger text check (trigger in ('drift','schedule','manual')),
-  patient_id uuid references patients(id),
-  model_in uuid references models(id),
-  model_out uuid references models(id),
-  status text check (status in ('queued','running','done','failed')),
-  worker text,
-  started_at timestamptz,
-  finished_at timestamptz,
-  logs_url text
-);
-
--- ============================================================
--- Configuracion de feedback vibrotactil, por paciente (ADR-027 / SPEC-09)
--- Los valores son empiricos: se fijan con la calibracion y el analisis.
--- El host baja esta config a la cintura por el canal confiable.
--- ============================================================
-create table feedback_config (
-  id uuid primary key default gen_random_uuid(),
-  patient_id uuid not null references patients(id),
-  -- Que tipo de detector alimenta la decision ('mahalanobis', 'dense_ae'...): se usa siempre la
-  -- version vigente de ese algo para el paciente (ADR-059). No apunta a una version puntual,
-  -- porque cada sesion adaptada crea una nueva (ADR-043 rev).
-  feedback_source text not null,
-  window_strides int,                           -- N de la ventana de zancadas (SPEC-05)
-  threshold_mild double precision,              -- T1 banda leve
-  threshold_marked double precision,            -- T2 banda marcada
-  threshold_risk double precision,              -- T3 banda riesgo (co-anclada a caida)
-  intensity_pct int check (intensity_pct between 0 and 100),
-  refractory_s int,                             -- alerta escasa: tiempo minimo entre avisos
-  hysteresis double precision,
-  patterns_enabled jsonb,                       -- {mild:true, marked:true, risk:true}
-  active boolean default true,
-  created_at timestamptz default now()
-);
-
--- Una sola config vigente por paciente (ADR-059).
-create unique index feedback_config_active_uq on feedback_config (patient_id) where active;
-
--- FK de sessions.feedback_config_id: feedback_config se crea despues de sessions (ADR-059).
-alter table sessions
-  add constraint sessions_feedback_config_fk foreign key (feedback_config_id) references feedback_config(id);
-
--- ============================================================
--- Funcion de las politicas (ADR-047). Vive en private, fuera de la Data API, y devuelve los
--- pacientes del usuario. Las politicas la llaman como "patient_id in (select ...)": asi el
--- optimizador la evalua una vez por consulta y no una vez por fila (patron que recomienda
--- Supabase). Reemplaza a la vieja public.has_patient_access().
--- ============================================================
-create or replace function private.accessible_patient_ids()
-returns setof uuid
-language sql
-stable
-security definer
-set search_path = ''
-as $$
+CREATE OR REPLACE FUNCTION private.accessible_patient_ids() RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
   select pa.patient_id
   from public.patient_access pa
   where pa.user_id = (select auth.uid());
 $$;
 
--- ============================================================
--- Alta de pacientes (ADR-059). La politica de patients exige que el paciente ya figure en
--- patient_access del usuario, y patient_access solo la escribe service_role: sin esta funcion el
--- host no podria crear pacientes. Crea el paciente y el acceso 'owner' de quien la llama en un
--- solo paso. Esta en public porque el host la llama por la Data API (RPC).
--- ============================================================
--- p_cohort y p_affected_side son lo que pide la interfaz al dar de alta (ADR-063); el CHECK de
--- patients rechaza un afectado sin lado o un sano con lado.
-create or replace function public.create_patient(
-  p_external_code text,
-  p_cohort text,
-  p_affected_side text default null,
-  p_birth_year int default null,
-  p_sex text default null,
-  p_clinical_notes jsonb default null
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_id uuid;
-begin
-  if (select auth.uid()) is null then
-    raise exception 'create_patient: hace falta un usuario autenticado';
-  end if;
-  insert into public.patients (external_code, cohort, affected_side, birth_year, sex, clinical_notes)
-  values (p_external_code, p_cohort, p_affected_side, p_birth_year, p_sex, p_clinical_notes)
-  returning id into v_id;
-  insert into public.patient_access (user_id, patient_id, role)
-  values ((select auth.uid()), v_id, 'owner');
-  return v_id;
-end;
-$$;
-
--- ============================================================
--- Series temporales: particionado nativo (ADR-044) e identidad de borde (ADR-046)
--- ------------------------------------------------------------
--- Clave de particion: session_started_at = sessions.started_at, igual en todas las filas de la
--- sesion. La sesion nunca queda partida, reenviar datos no duplica (la clave no depende de la
--- hora corregida por la sincronizacion) y las FK entre series comparten el valor.
--- Regla de Postgres: toda PK/UNIQUE de una tabla particionada incluye la clave de particion.
---
--- Numeracion en el borde (los contadores arrancan en arm(), SPEC-11):
---   stride_seq : la plantilla, por pie, en cada IC (SPEC-01/02).
---   cycle_seq  : la cintura, al emparejar una zancada izquierda con una derecha (SPEC-05).
--- La ingesta es idempotente: el host escribe con upsert sobre estas claves (ADR-046).
---
--- Toda fila lleva patient_id + session_started_at, y la FK compuesta a sessions garantiza que
--- sean los de su sesion. La RLS filtra por patient_id sin join por fila (ADR-047).
--- ============================================================
-
--- Zancada = [IC(k), IC(k+1)) de un pie: la unidad alrededor de la que gira el sistema.
-create table strides (
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  foot                text        not null check (foot in ('left','right')),
-  stride_seq          int         not null,                -- lo asigna la plantilla
-  device_id           uuid        references devices(id),  -- plantilla que la detecto
-  started_at          timestamptz not null,                -- IC que la abre
-  ended_at            timestamptz,                         -- IC siguiente (null hasta conocerlo)
-  flags               text[]      not null default '{}',   -- p. ej. IC de baja confianza (SPEC-01/02)
-  primary key (session_id, foot, stride_seq, session_started_at),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-) partition by range (session_started_at);
-
--- Eventos de marcha: IC / MS / TO de cada zancada (ADR-038). MS y TO llevan el stride_seq de su IC.
-create table gait_events (
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  foot                text        not null check (foot in ('left','right')),
-  stride_seq          int         not null,
-  type                text        not null check (type in ('IC','TO','MS')),
-  time                timestamptz not null,                -- instante del evento, en UTC (ADR-056)
-  t_device            bigint      not null,                -- el mismo instante en la cuenta de la cintura (us): ancla exacta con el crudo
-  confidence          real,
-  flags               text[]      not null default '{}',   -- p. ej. 'no_crossover' en MS (ADR-038)
-  primary key (session_id, foot, stride_seq, type, session_started_at),
-  foreign key (session_id, foot, stride_seq, session_started_at)
-    references strides (session_id, foot, stride_seq, session_started_at),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-) partition by range (session_started_at);
-
--- Un vector por zancada (scope left/right) o por ciclo bilateral (scope bilateral):
--- unit_seq = stride_seq (por pie) o cycle_seq (bilateral). El bilateral guarda ademas el par de
--- zancadas que cerro el ciclo. features_source distingue el vector del micro del recalculado
--- off-device (ADR-036): en la fase operativa conviven los dos para la misma unidad.
-create table feature_vectors (
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  scope               text        not null check (scope in ('left','right','bilateral')),
-  unit_seq            int         not null,
-  left_stride_seq     int,
-  right_stride_seq    int,
-  -- Columnas constantes: existen solo para que cada FK apunte a la zancada del pie correcto.
-  left_foot           text        not null default 'left'  check (left_foot  = 'left'),
-  right_foot          text        not null default 'right' check (right_foot = 'right'),
-  features_source     text        not null check (features_source in ('device','offline')),
-  feature_set_version text        not null,
-  time                timestamptz not null,                -- cierre de la zancada o del ciclo
-  features            jsonb       not null,                -- {feature: valor} (ADR-031)
-  flags               text[]      not null default '{}',   -- features marcadas (SPEC-02)
-  primary key (session_id, scope, unit_seq, features_source, feature_set_version, session_started_at),
-  constraint feature_vectors_scope_ck check (
-       (scope = 'left'      and left_stride_seq  = unit_seq and right_stride_seq is null)
-    or (scope = 'right'     and right_stride_seq = unit_seq and left_stride_seq  is null)
-    or (scope = 'bilateral' and left_stride_seq is not null and right_stride_seq is not null)
-  ),
-  -- Con MATCH SIMPLE (el default), una FK con alguna columna nula no se chequea: el vector de
-  -- un pie solo verifica la zancada de ese pie; el bilateral verifica las dos.
-  foreign key (session_id, left_foot, left_stride_seq, session_started_at)
-    references strides (session_id, foot, stride_seq, session_started_at),
-  foreign key (session_id, right_foot, right_stride_seq, session_started_at)
-    references strides (session_id, foot, stride_seq, session_started_at),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-) partition by range (session_started_at);
-
--- PENDIENTE (ADR-031 / CP-20): columnas generadas STORED + indices de expresion sobre
--- las features "calientes" del dashboard. No se pueden fijar todavia: dependen de que se
--- congele el feature_set_version y de que exista el dashboard (diferido a la maxima, ADR-033).
-
--- Un score por unidad evaluada y por modelo: se identifica igual que el vector que lo disparo
--- (scope + unit_seq), mas el modelo (ADR-046). La FK (model_id, patient_id) impide guardar el
--- score de un paciente calculado con el modelo de otro (ADR-043 rev); como patient_id es
--- obligatorio, un modelo global no puede dejar scores.
-create table anomaly_scores (
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  model_id            uuid        not null,
-  scope               text        not null check (scope in ('left','right','bilateral')),
-  unit_seq            int         not null,
-  time                timestamptz not null,
-  window_strides      int,                                 -- N de la ventana evaluada (SPEC-05/09)
-  score               double precision not null,
-  threshold           double precision,
-  is_anomaly          boolean,
-  drift_metric        double precision,
-  primary key (session_id, model_id, scope, unit_seq, session_started_at),
-  foreign key (model_id, patient_id) references models (id, patient_id),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-) partition by range (session_started_at);
-
--- Crudo puntual retenido ante anomalia (modo edge): FK real al score que lo pidio (ADR-046).
--- No se particiona: una fila por anomalia, volumen bajo.
-create table anomaly_raw_snippets (
-  id                  uuid primary key default gen_random_uuid(),
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  model_id            uuid        not null,
-  scope               text        not null,
-  unit_seq            int         not null,
-  device_id           uuid        references devices(id),  -- plantilla de la que vino el crudo
-  storage_url         text,
-  start_time          timestamptz,
-  end_time            timestamptz,
-  foreign key (session_id, model_id, scope, unit_seq, session_started_at)
-    references anomaly_scores (session_id, model_id, scope, unit_seq, session_started_at),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-);
-
--- Canal de estado guardado (ADR-059): cada 1-2 s, por equipo, lo que publica la cintura (ADR-043
--- rev). Es la evidencia de la calidad de cada captura: explica despues una sesion rara (un IMU que
--- se calento, un tramo con perdidas, un reset) y da datos para CP-25 y CP-28 durante la sesion. Se guarda
--- desde que existe la fila de sessions (fase 7): lo de las fases 1-6 (warm-up, gate) se ve en el panel. Particionada como
--- las series (ADR-044); el host escribe con upsert sobre la clave.
-create table device_status (
-  session_id          uuid        not null,
-  patient_id          uuid        not null,
-  session_started_at  timestamptz not null,
-  device_role         text        not null check (device_role in ('insole_left','insole_right','waist')),
-  t_device            bigint      not null,                -- cuenta de la cintura (us) del reporte
-  time                timestamptz not null,                -- el mismo instante en UTC (ADR-056)
-  battery_mv          int,                                 -- tension de la celda (VSYS)
-  imu_temp_c          real,                                -- sensor de temperatura del MPU-6050
-  uptime_s            int,                                 -- una caida delata un reset
-  packets_lost        int,                                 -- acumulado de la sesion, derivado del seq
-  sync_error_us       real,                                -- error estimado de la sincronizacion (plantillas)
-  primary key (session_id, device_role, t_device, session_started_at),
-  foreign key (session_id, patient_id, session_started_at)
-    references sessions (id, patient_id, started_at)
-) partition by range (session_started_at);
-
--- ============================================================
--- Indices (en las tablas particionadas se propagan solos a cada particion)
--- ============================================================
--- La RLS filtra por patient_id: tiene que encabezar un indice (ADR-047).
-create index on strides              (patient_id, session_started_at);
-create index on gait_events          (patient_id, session_started_at);
-create index on feature_vectors      (patient_id, session_started_at);
-create index on anomaly_scores       (patient_id, session_started_at);
-create index on device_status        (patient_id, session_started_at);
-create index on anomaly_raw_snippets (patient_id);
-create index on sessions             (patient_id, started_at desc);
--- Pares de paridad device/offline de una sesion (ADR-036).
-create index on feature_vectors      (session_id, features_source, time);
-
--- ============================================================
--- Particiones (ADR-044): pg_partman crea las mensuales por adelantado y una default.
--- ============================================================
-select partman.create_parent(
-  p_parent_table := 'public.strides',
-  p_control      := 'session_started_at',
-  p_type         := 'range',
-  p_interval     := '1 month',
-  p_premake      := 4
-);
-select partman.create_parent(
-  p_parent_table := 'public.gait_events',
-  p_control      := 'session_started_at',
-  p_type         := 'range',
-  p_interval     := '1 month',
-  p_premake      := 4
-);
-select partman.create_parent(
-  p_parent_table := 'public.feature_vectors',
-  p_control      := 'session_started_at',
-  p_type         := 'range',
-  p_interval     := '1 month',
-  p_premake      := 4
-);
-select partman.create_parent(
-  p_parent_table := 'public.anomaly_scores',
-  p_control      := 'session_started_at',
-  p_type         := 'range',
-  p_interval     := '1 month',
-  p_premake      := 4
-);
-select partman.create_parent(
-  p_parent_table := 'public.device_status',
-  p_control      := 'session_started_at',
-  p_type         := 'range',
-  p_interval     := '1 month',
-  p_premake      := 4
-);
-
--- Cierra las particiones hijas (ADR-047): RLS habilitado y sin grants para los roles de la API.
--- Todo acceso pasa por la tabla madre, que es la que tiene las politicas: una particion nombrada
--- en forma directa se chequea sola. Corre despues de cada mantenimiento de pg_partman.
-create or replace function private.secure_partitions()
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
+CREATE OR REPLACE FUNCTION private.secure_partitions() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
 declare
   part regclass;
 begin
@@ -547,129 +44,548 @@ begin
 end;
 $$;
 
--- ============================================================
--- Grants explicitos (ADR-047). Supabase ya no expone tablas nuevas por defecto: lo que no
--- tiene grant no existe para la Data API. Los grants deciden QUE TABLAS; la RLS, QUE FILAS.
---   anon          -> nada.
---   authenticated -> lo que escribe el host (JWT del investigador, ADR-032); no borra nada.
---   service_role  -> todo (el worker; saltea la RLS por diseno).
--- Sobre las tablas particionadas, el grant es sobre la madre: las particiones no lo heredan.
--- ============================================================
-grant select, insert, update on
-  sessions, devices, models, model_deployments, feedback_config,
-  strides, gait_events, feature_vectors, anomaly_scores, device_status
-  to authenticated;
--- patients: el alta va por public.create_patient() (ADR-059), no por INSERT directo.
-grant select, update on patients to authenticated;
-grant select, insert, update on raw_blobs, anomaly_raw_snippets, retrain_jobs to authenticated;
-grant select, insert on session_models to authenticated;
-grant select on firmware_images, patient_access to authenticated;
+CREATE OR REPLACE FUNCTION public.create_patient(p_external_code text, p_cohort text, p_affected_side text DEFAULT NULL::text, p_birth_year integer DEFAULT NULL::integer, p_sex text DEFAULT NULL::text, p_clinical_notes jsonb DEFAULT NULL::jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_id uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'create_patient: hace falta un usuario autenticado';
+  end if;
+  insert into public.patients (external_code, cohort, affected_side, birth_year, sex, clinical_notes)
+  values (p_external_code, p_cohort, p_affected_side, p_birth_year, p_sex, p_clinical_notes)
+  returning id into v_id;
+  insert into public.patient_access (user_id, patient_id, role)
+  values ((select auth.uid()), v_id, 'owner');
+  return v_id;
+end;
+$$;
 
-grant select, insert, update, delete on
-  patients, devices, sessions, patient_access, raw_blobs, anomaly_raw_snippets,
-  models, model_deployments, session_models, firmware_images, retrain_jobs, feedback_config,
-  strides, gait_events, feature_vectors, anomaly_scores, device_status
-  to service_role;
+CREATE TABLE IF NOT EXISTS public.anomaly_raw_snippets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    model_id uuid NOT NULL,
+    scope text NOT NULL,
+    unit_seq integer NOT NULL,
+    device_id uuid,
+    storage_url text,
+    start_time timestamp with time zone,
+    end_time timestamp with time zone
+);
 
-revoke all on function private.accessible_patient_ids() from public, anon;
-revoke all on function private.secure_partitions() from public, anon, authenticated;
-grant usage on schema private to authenticated;
-grant execute on function private.accessible_patient_ids() to authenticated;
--- Las funciones de Postgres se crean ejecutables por PUBLIC: se cierra y se abre solo al host.
-revoke all on function public.create_patient(text, text, text, int, text, jsonb) from public, anon;
-grant execute on function public.create_patient(text, text, text, int, text, jsonb) to authenticated;
+CREATE TABLE IF NOT EXISTS public.anomaly_scores (
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    model_id uuid NOT NULL,
+    scope text NOT NULL,
+    unit_seq integer NOT NULL,
+    time timestamp with time zone NOT NULL,
+    window_strides integer,
+    score double precision NOT NULL,
+    threshold double precision,
+    is_anomaly boolean,
+    drift_metric double precision,
+    CONSTRAINT anomaly_scores_scope_check CHECK ((scope = ANY (ARRAY['left'::text, 'right'::text, 'bilateral'::text])))
+)
+PARTITION BY RANGE (session_started_at);
 
--- ============================================================
--- RLS en TODAS las tablas expuestas (ADR-032 + ADR-047)
--- ============================================================
-alter table patients             enable row level security;
-alter table devices              enable row level security;
-alter table sessions             enable row level security;
-alter table patient_access       enable row level security;
-alter table raw_blobs            enable row level security;
-alter table anomaly_raw_snippets enable row level security;
-alter table models               enable row level security;
-alter table model_deployments    enable row level security;
-alter table firmware_images      enable row level security;
-alter table retrain_jobs         enable row level security;
-alter table feedback_config      enable row level security;
-alter table strides              enable row level security;
-alter table gait_events          enable row level security;
-alter table feature_vectors      enable row level security;
-alter table anomaly_scores       enable row level security;
-alter table device_status        enable row level security;
-alter table session_models       enable row level security;
+CREATE TABLE IF NOT EXISTS public.device_status (
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    device_role text NOT NULL,
+    t_device bigint NOT NULL,
+    time timestamp with time zone NOT NULL,
+    battery_mv integer,
+    imu_temp_c real,
+    uptime_s integer,
+    packets_lost integer,
+    sync_error_us real,
+    CONSTRAINT device_status_device_role_check CHECK ((device_role = ANY (ARRAY['insole_left'::text, 'insole_right'::text, 'waist'::text])))
+)
+PARTITION BY RANGE (session_started_at);
 
--- Datos de pacientes: filtro directo por patient_id (indexado).
-create policy p_patients on patients
-  for all to authenticated using (id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.devices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    role text,
+    hw_uid text,
+    hw_revision text,
+    firmware_version text,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT devices_role_check CHECK ((role = ANY (ARRAY['insole_left'::text, 'insole_right'::text, 'waist'::text])))
+);
 
-create policy p_sessions on sessions
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.feature_vectors (
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    scope text NOT NULL,
+    unit_seq integer NOT NULL,
+    left_stride_seq integer,
+    right_stride_seq integer,
+    left_foot text DEFAULT 'left'::text NOT NULL,
+    right_foot text DEFAULT 'right'::text NOT NULL,
+    features_source text NOT NULL,
+    feature_set_version text NOT NULL,
+    time timestamp with time zone NOT NULL,
+    features jsonb NOT NULL,
+    flags text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT feature_vectors_features_source_check CHECK ((features_source = ANY (ARRAY['device'::text, 'offline'::text]))),
+    CONSTRAINT feature_vectors_left_foot_check CHECK ((left_foot = 'left'::text)),
+    CONSTRAINT feature_vectors_right_foot_check CHECK ((right_foot = 'right'::text)),
+    CONSTRAINT feature_vectors_scope_check CHECK ((scope = ANY (ARRAY['left'::text, 'right'::text, 'bilateral'::text]))),
+    CONSTRAINT feature_vectors_scope_ck CHECK ((((scope = 'left'::text) AND (left_stride_seq = unit_seq) AND (right_stride_seq IS NULL)) OR ((scope = 'right'::text) AND (right_stride_seq = unit_seq) AND (left_stride_seq IS NULL)) OR ((scope = 'bilateral'::text) AND (left_stride_seq IS NOT NULL) AND (right_stride_seq IS NOT NULL))))
+)
+PARTITION BY RANGE (session_started_at);
 
-create policy p_feedback_config on feedback_config
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.feedback_config (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    patient_id uuid NOT NULL,
+    feedback_source text NOT NULL,
+    window_strides integer,
+    threshold_mild double precision,
+    threshold_marked double precision,
+    threshold_risk double precision,
+    intensity_pct integer,
+    refractory_s integer,
+    hysteresis double precision,
+    patterns_enabled jsonb,
+    active boolean DEFAULT true,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT feedback_config_intensity_pct_check CHECK (((intensity_pct >= 0) AND (intensity_pct <= 100)))
+);
 
-create policy p_retrain_jobs on retrain_jobs
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.firmware_images (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    version text,
+    target_role text,
+    storage_url text,
+    checksum text,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT firmware_images_target_role_check CHECK ((target_role = ANY (ARRAY['insole'::text, 'waist'::text])))
+);
 
-create policy p_strides on strides
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.gait_events (
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    foot text NOT NULL,
+    stride_seq integer NOT NULL,
+    type text NOT NULL,
+    time timestamp with time zone NOT NULL,
+    t_device bigint NOT NULL,
+    confidence real,
+    flags text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT gait_events_foot_check CHECK ((foot = ANY (ARRAY['left'::text, 'right'::text]))),
+    CONSTRAINT gait_events_type_check CHECK ((type = ANY (ARRAY['IC'::text, 'TO'::text, 'MS'::text])))
+)
+PARTITION BY RANGE (session_started_at);
 
-create policy p_gait_events on gait_events
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.model_deployments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    model_id uuid,
+    device_id uuid,
+    deployed_at timestamp with time zone DEFAULT now(),
+    status text,
+    rolled_back_at timestamp with time zone,
+    CONSTRAINT model_deployments_status_check CHECK ((status = ANY (ARRAY['active'::text, 'rolled_back'::text])))
+);
 
-create policy p_feature_vectors on feature_vectors
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.models (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    patient_id uuid,
+    algo text,
+    class text,
+    inference_target text,
+    retrain_target text,
+    granularity text,
+    version integer,
+    parent_version integer,
+    feature_set_version text,
+    artifact_url text,
+    artifact_format text,
+    checksum text,
+    metrics jsonb,
+    status text,
+    source_session_id uuid,
+    created_at timestamp with time zone DEFAULT now(),
+    deployed_at timestamp with time zone,
+    CONSTRAINT models_artifact_format_check CHECK ((artifact_format = 'envelope_v1'::text)),
+    CONSTRAINT models_class_check CHECK ((class = ANY (ARRAY['L'::text, 'E'::text, 'H'::text, 'W'::text]))),
+    CONSTRAINT models_granularity_check CHECK ((granularity = ANY (ARRAY['online'::text, 'periodic'::text, 'async'::text]))),
+    CONSTRAINT models_inference_target_check CHECK ((inference_target = ANY (ARRAY['hub'::text, 'host'::text, 'worker'::text]))),
+    CONSTRAINT models_retrain_target_check CHECK ((retrain_target = ANY (ARRAY['micro'::text, 'worker'::text]))),
+    CONSTRAINT models_status_check CHECK ((status = ANY (ARRAY['active'::text, 'shadow'::text, 'archived'::text, 'rolled_back'::text])))
+);
 
-create policy p_anomaly_scores on anomaly_scores
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.patient_access (
+    user_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    role text NOT NULL,
+    granted_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT patient_access_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'clinician'::text, 'patient'::text])))
+);
 
-create policy p_anomaly_raw_snippets on anomaly_raw_snippets
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.patients (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    external_code text,
+    birth_year integer,
+    sex text,
+    cohort text NOT NULL,
+    affected_side text,
+    clinical_notes jsonb,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT patients_affected_side_check CHECK ((affected_side = ANY (ARRAY['left'::text, 'right'::text]))),
+    CONSTRAINT patients_affected_side_ck CHECK ((((cohort = 'affected'::text) AND (affected_side IS NOT NULL)) OR ((cohort = 'healthy'::text) AND (affected_side IS NULL)))),
+    CONSTRAINT patients_cohort_check CHECK ((cohort = ANY (ARRAY['healthy'::text, 'affected'::text])))
+);
 
-create policy p_device_status on device_status
-  for all to authenticated using (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.raw_blobs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    session_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    kind text DEFAULT 'samples'::text NOT NULL,
+    chunk_index integer NOT NULL,
+    storage_url text,
+    format text DEFAULT 'parquet'::text,
+    start_time timestamp with time zone,
+    end_time timestamp with time zone,
+    n_samples bigint,
+    checksum text,
+    CONSTRAINT raw_blobs_kind_check CHECK ((kind = ANY (ARRAY['samples'::text, 'sync'::text])))
+);
 
--- raw_blobs y session_models llegan al paciente por la sesion, que ya filtra con su propia RLS.
-create policy p_raw_blobs on raw_blobs
-  for all to authenticated using (session_id in (select s.id from public.sessions s));
+CREATE TABLE IF NOT EXISTS public.retrain_jobs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    trigger text,
+    patient_id uuid,
+    model_in uuid,
+    model_out uuid,
+    status text,
+    worker text,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    logs_url text,
+    CONSTRAINT retrain_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text]))),
+    CONSTRAINT retrain_jobs_trigger_check CHECK ((trigger = ANY (ARRAY['drift'::text, 'schedule'::text, 'manual'::text])))
+);
 
-create policy p_session_models on session_models
-  for all to authenticated using (session_id in (select s.id from public.sessions s));
+CREATE TABLE IF NOT EXISTS public.session_models (
+    session_id uuid NOT NULL,
+    model_id uuid NOT NULL
+);
 
--- models: los globales (patient_id nulo) se leen; se escriben solo los de pacientes propios.
-create policy p_models_read on models
-  for select to authenticated
-  using (patient_id is null or patient_id in (select private.accessible_patient_ids()));
-create policy p_models_insert on models
-  for insert to authenticated
-  with check (patient_id in (select private.accessible_patient_ids()));
-create policy p_models_update on models
-  for update to authenticated
-  using (patient_id in (select private.accessible_patient_ids()))
-  with check (patient_id in (select private.accessible_patient_ids()));
+CREATE TABLE IF NOT EXISTS public.sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    patient_id uuid NOT NULL,
+    mode text NOT NULL,
+    feature_set_version text,
+    environment text,
+    device_set jsonb,
+    host_type text,
+    host_app_version text,
+    adaptation_enabled boolean DEFAULT true NOT NULL,
+    reference_foot text NOT NULL,
+    fsr_calibration jsonb,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    end_reason text,
+    continues_session_id uuid,
+    clock_t0_device bigint,
+    clock_t0_utc timestamp with time zone,
+    clock_drift_ppm double precision,
+    clock_fit_rmse_us real,
+    feedback_config_id uuid,
+    notes text,
+    CONSTRAINT sessions_end_reason_check CHECK ((end_reason = ANY (ARRAY['normal'::text, 'link_lost'::text, 'insole_lost'::text, 'reboot'::text, 'unclean'::text]))),
+    CONSTRAINT sessions_host_type_check CHECK ((host_type = ANY (ARRAY['laptop'::text, 'mobile'::text]))),
+    CONSTRAINT sessions_mode_check CHECK ((mode = ANY (ARRAY['exploratory'::text, 'operational'::text, 'edge'::text]))),
+    CONSTRAINT sessions_reference_foot_check CHECK ((reference_foot = ANY (ARRAY['left'::text, 'right'::text])))
+);
 
--- Tablas sin datos de pacientes: igual con RLS, para que nada quede abierto por omision (ADR-047).
-create policy p_devices on devices
-  for all to authenticated using (true) with check (true);
+CREATE TABLE IF NOT EXISTS public.strides (
+    session_id uuid NOT NULL,
+    patient_id uuid NOT NULL,
+    session_started_at timestamp with time zone NOT NULL,
+    foot text NOT NULL,
+    stride_seq integer NOT NULL,
+    device_id uuid,
+    started_at timestamp with time zone NOT NULL,
+    ended_at timestamp with time zone,
+    flags text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT strides_foot_check CHECK ((foot = ANY (ARRAY['left'::text, 'right'::text])))
+)
+PARTITION BY RANGE (session_started_at);
 
-create policy p_firmware_images on firmware_images     -- la escribe solo service_role (OTA)
-  for select to authenticated using (true);
+ALTER TABLE ONLY public.anomaly_raw_snippets
+    ADD CONSTRAINT anomaly_raw_snippets_pkey PRIMARY KEY (id);
 
-create policy p_model_deployments on model_deployments  -- models ya filtra con su propia RLS
-  for all to authenticated using (model_id in (select m.id from public.models m));
+ALTER TABLE ONLY public.anomaly_scores
+    ADD CONSTRAINT anomaly_scores_pkey PRIMARY KEY (session_id, model_id, scope, unit_seq, session_started_at);
 
--- Cada usuario ve sus propias concesiones; otorgarlas es tarea del service_role.
-create policy p_patient_access on patient_access
-  for select to authenticated using (user_id = (select auth.uid()));
+ALTER TABLE ONLY public.device_status
+    ADD CONSTRAINT device_status_pkey PRIMARY KEY (session_id, device_role, t_device, session_started_at);
 
--- Al reasignar la cintura a otro paciente se borran bonds + datos del equipo (ADR-028 / ADR-032);
--- el mecanismo en la minima es el provisioning (fase 3 del pipeline de sesion, ADR-043 rev): si cambio el paciente, wipe_raw_buffers (SPEC-11).
+ALTER TABLE ONLY public.devices
+    ADD CONSTRAINT devices_hw_uid_key UNIQUE (hw_uid);
 
--- ============================================================
--- Mantenimiento diario (ADR-044): particiones nuevas y, despues, cerrarlas (ADR-047).
--- ============================================================
-select private.secure_partitions();   -- cierra las que acaba de crear create_parent
-select cron.schedule('partman-maintenance', '0 3 * * *', $$call partman.run_maintenance_proc()$$);
-select cron.schedule('secure-partitions',   '30 3 * * *', $$select private.secure_partitions()$$);
+ALTER TABLE ONLY public.devices
+    ADD CONSTRAINT devices_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.feature_vectors
+    ADD CONSTRAINT feature_vectors_pkey PRIMARY KEY (session_id, scope, unit_seq, features_source, feature_set_version, session_started_at);
+
+ALTER TABLE ONLY public.feedback_config
+    ADD CONSTRAINT feedback_config_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.firmware_images
+    ADD CONSTRAINT firmware_images_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.gait_events
+    ADD CONSTRAINT gait_events_pkey PRIMARY KEY (session_id, foot, stride_seq, type, session_started_at);
+
+ALTER TABLE ONLY public.model_deployments
+    ADD CONSTRAINT model_deployments_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.models
+    ADD CONSTRAINT models_id_patient_uq UNIQUE (id, patient_id);
+
+ALTER TABLE ONLY public.models
+    ADD CONSTRAINT models_patient_algo_version_uq UNIQUE (patient_id, algo, version);
+
+ALTER TABLE ONLY public.models
+    ADD CONSTRAINT models_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.patient_access
+    ADD CONSTRAINT patient_access_pkey PRIMARY KEY (user_id, patient_id);
+
+ALTER TABLE ONLY public.patients
+    ADD CONSTRAINT patients_external_code_key UNIQUE (external_code);
+
+ALTER TABLE ONLY public.patients
+    ADD CONSTRAINT patients_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.raw_blobs
+    ADD CONSTRAINT raw_blobs_chunk_uq UNIQUE (session_id, device_id, kind, chunk_index);
+
+ALTER TABLE ONLY public.raw_blobs
+    ADD CONSTRAINT raw_blobs_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.retrain_jobs
+    ADD CONSTRAINT retrain_jobs_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.session_models
+    ADD CONSTRAINT session_models_pkey PRIMARY KEY (session_id, model_id);
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_id_patient_start_uq UNIQUE (id, patient_id, started_at);
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.strides
+    ADD CONSTRAINT strides_pkey PRIMARY KEY (session_id, foot, stride_seq, session_started_at);
+
+CREATE INDEX anomaly_raw_snippets_patient_id_idx ON public.anomaly_raw_snippets USING btree (patient_id);
+CREATE INDEX anomaly_scores_patient_id_session_started_at_idx ON ONLY public.anomaly_scores USING btree (patient_id, session_started_at);
+CREATE INDEX device_status_patient_id_session_started_at_idx ON ONLY public.device_status USING btree (patient_id, session_started_at);
+CREATE INDEX feature_vectors_patient_id_session_started_at_idx ON ONLY public.feature_vectors USING btree (patient_id, session_started_at);
+CREATE INDEX feature_vectors_session_id_features_source_time_idx ON ONLY public.feature_vectors USING btree (session_id, features_source, time);
+CREATE UNIQUE INDEX feedback_config_active_uq ON public.feedback_config USING btree (patient_id) WHERE active;
+CREATE INDEX gait_events_patient_id_session_started_at_idx ON ONLY public.gait_events USING btree (patient_id, session_started_at);
+CREATE UNIQUE INDEX models_active_uq ON public.models USING btree (patient_id, algo) WHERE (status = 'active'::text);
+CREATE INDEX sessions_patient_id_started_at_idx ON public.sessions USING btree (patient_id, started_at DESC);
+CREATE INDEX strides_patient_id_session_started_at_idx ON ONLY public.strides USING btree (patient_id, session_started_at);
+
+ALTER TABLE ONLY public.anomaly_raw_snippets
+    ADD CONSTRAINT anomaly_raw_snippets_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id);
+
+ALTER TABLE ONLY public.anomaly_raw_snippets
+    ADD CONSTRAINT anomaly_raw_snippets_session_id_model_id_scope_unit_seq_se_fkey FOREIGN KEY (session_id, model_id, scope, unit_seq, session_started_at) REFERENCES public.anomaly_scores(session_id, model_id, scope, unit_seq, session_started_at);
+
+ALTER TABLE ONLY public.anomaly_raw_snippets
+    ADD CONSTRAINT anomaly_raw_snippets_session_id_patient_id_session_started_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE public.anomaly_scores
+    ADD CONSTRAINT anomaly_scores_model_id_patient_id_fkey FOREIGN KEY (model_id, patient_id) REFERENCES public.models(id, patient_id);
+
+ALTER TABLE public.anomaly_scores
+    ADD CONSTRAINT anomaly_scores_session_id_patient_id_session_started_at_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE public.device_status
+    ADD CONSTRAINT device_status_session_id_patient_id_session_started_at_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE public.feature_vectors
+    ADD CONSTRAINT feature_vectors_session_id_left_foot_left_stride_seq_sessi_fkey FOREIGN KEY (session_id, left_foot, left_stride_seq, session_started_at) REFERENCES public.strides(session_id, foot, stride_seq, session_started_at);
+
+ALTER TABLE public.feature_vectors
+    ADD CONSTRAINT feature_vectors_session_id_patient_id_session_started_at_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE public.feature_vectors
+    ADD CONSTRAINT feature_vectors_session_id_right_foot_right_stride_seq_ses_fkey FOREIGN KEY (session_id, right_foot, right_stride_seq, session_started_at) REFERENCES public.strides(session_id, foot, stride_seq, session_started_at);
+
+ALTER TABLE ONLY public.feedback_config
+    ADD CONSTRAINT feedback_config_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES public.patients(id);
+
+ALTER TABLE public.gait_events
+    ADD CONSTRAINT gait_events_session_id_foot_stride_seq_session_started_at_fkey FOREIGN KEY (session_id, foot, stride_seq, session_started_at) REFERENCES public.strides(session_id, foot, stride_seq, session_started_at);
+
+ALTER TABLE public.gait_events
+    ADD CONSTRAINT gait_events_session_id_patient_id_session_started_at_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE ONLY public.model_deployments
+    ADD CONSTRAINT model_deployments_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id);
+
+ALTER TABLE ONLY public.model_deployments
+    ADD CONSTRAINT model_deployments_model_id_fkey FOREIGN KEY (model_id) REFERENCES public.models(id);
+
+ALTER TABLE ONLY public.models
+    ADD CONSTRAINT models_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES public.patients(id);
+
+ALTER TABLE ONLY public.models
+    ADD CONSTRAINT models_source_session_id_fkey FOREIGN KEY (source_session_id) REFERENCES public.sessions(id);
+
+ALTER TABLE ONLY public.patient_access
+    ADD CONSTRAINT patient_access_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES public.patients(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.raw_blobs
+    ADD CONSTRAINT raw_blobs_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id);
+
+ALTER TABLE ONLY public.raw_blobs
+    ADD CONSTRAINT raw_blobs_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.sessions(id);
+
+ALTER TABLE ONLY public.retrain_jobs
+    ADD CONSTRAINT retrain_jobs_model_in_fkey FOREIGN KEY (model_in) REFERENCES public.models(id);
+
+ALTER TABLE ONLY public.retrain_jobs
+    ADD CONSTRAINT retrain_jobs_model_out_fkey FOREIGN KEY (model_out) REFERENCES public.models(id);
+
+ALTER TABLE ONLY public.retrain_jobs
+    ADD CONSTRAINT retrain_jobs_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES public.patients(id);
+
+ALTER TABLE ONLY public.session_models
+    ADD CONSTRAINT session_models_model_id_fkey FOREIGN KEY (model_id) REFERENCES public.models(id);
+
+ALTER TABLE ONLY public.session_models
+    ADD CONSTRAINT session_models_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.sessions(id);
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_continues_session_id_fkey FOREIGN KEY (continues_session_id) REFERENCES public.sessions(id);
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_feedback_config_fk FOREIGN KEY (feedback_config_id) REFERENCES public.feedback_config(id);
+
+ALTER TABLE ONLY public.sessions
+    ADD CONSTRAINT sessions_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES public.patients(id);
+
+ALTER TABLE public.strides
+    ADD CONSTRAINT strides_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.devices(id);
+
+ALTER TABLE public.strides
+    ADD CONSTRAINT strides_session_id_patient_id_session_started_at_fkey FOREIGN KEY (session_id, patient_id, session_started_at) REFERENCES public.sessions(id, patient_id, started_at);
+
+ALTER TABLE public.anomaly_raw_snippets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.anomaly_scores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.device_status ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feature_vectors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feedback_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.firmware_images ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gait_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.model_deployments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.models ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY p_anomaly_raw_snippets ON public.anomaly_raw_snippets TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_anomaly_scores ON public.anomaly_scores TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_device_status ON public.device_status TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_devices ON public.devices TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY p_feature_vectors ON public.feature_vectors TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_feedback_config ON public.feedback_config TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_firmware_images ON public.firmware_images FOR SELECT TO authenticated USING (true);
+CREATE POLICY p_gait_events ON public.gait_events TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+
+CREATE POLICY p_model_deployments ON public.model_deployments TO authenticated USING ((model_id IN ( SELECT m.id
+   FROM public.models m)));
+
+CREATE POLICY p_models_insert ON public.models FOR INSERT TO authenticated WITH CHECK ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_models_read ON public.models FOR SELECT TO authenticated USING (((patient_id IS NULL) OR (patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids))));
+CREATE POLICY p_models_update ON public.models FOR UPDATE TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids))) WITH CHECK ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_patient_access ON public.patient_access FOR SELECT TO authenticated USING ((user_id = ( SELECT auth.uid() AS uid)));
+CREATE POLICY p_patients ON public.patients TO authenticated USING ((id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+
+CREATE POLICY p_raw_blobs ON public.raw_blobs TO authenticated USING ((session_id IN ( SELECT s.id
+   FROM public.sessions s)));
+
+CREATE POLICY p_retrain_jobs ON public.retrain_jobs TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+
+CREATE POLICY p_session_models ON public.session_models TO authenticated USING ((session_id IN ( SELECT s.id
+   FROM public.sessions s)));
+
+CREATE POLICY p_sessions ON public.sessions TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+CREATE POLICY p_strides ON public.strides TO authenticated USING ((patient_id IN ( SELECT private.accessible_patient_ids() AS accessible_patient_ids)));
+
+ALTER TABLE public.patient_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.patients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.raw_blobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.retrain_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.session_models ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.strides ENABLE ROW LEVEL SECURITY;
+
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT USAGE ON SCHEMA public TO postgres;
+GRANT USAGE ON SCHEMA public TO anon;
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT USAGE ON SCHEMA public TO service_role;
+
+REVOKE ALL ON FUNCTION private.accessible_patient_ids() FROM PUBLIC;
+
+GRANT ALL ON FUNCTION private.accessible_patient_ids() TO authenticated;
+
+REVOKE ALL ON FUNCTION private.secure_partitions() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_patient(p_external_code text, p_cohort text, p_affected_side text, p_birth_year integer, p_sex text, p_clinical_notes jsonb) FROM PUBLIC;
+
+GRANT ALL ON FUNCTION public.create_patient(p_external_code text, p_cohort text, p_affected_side text, p_birth_year integer, p_sex text, p_clinical_notes jsonb) TO authenticated;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.anomaly_raw_snippets TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.anomaly_raw_snippets TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.anomaly_scores TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.anomaly_scores TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.device_status TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.device_status TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.devices TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.devices TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.feature_vectors TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.feature_vectors TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.feedback_config TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.feedback_config TO service_role;
+GRANT SELECT ON TABLE public.firmware_images TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.firmware_images TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.gait_events TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.gait_events TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.model_deployments TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.model_deployments TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.models TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.models TO service_role;
+GRANT SELECT ON TABLE public.patient_access TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.patient_access TO service_role;
+GRANT SELECT,UPDATE ON TABLE public.patients TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.patients TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.raw_blobs TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.raw_blobs TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.retrain_jobs TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.retrain_jobs TO service_role;
+GRANT SELECT,INSERT ON TABLE public.session_models TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.session_models TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.sessions TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.sessions TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.strides TO authenticated;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.strides TO service_role;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO postgres;

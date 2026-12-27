@@ -1,0 +1,105 @@
+-- Datos sinteticos y ayudas comunes. Cada test lo incluye con \ir adentro de su transaccion
+-- (begin ... rollback), asi que no deja nada en la base. La extension .psql es a proposito: pg_prove
+-- corre los .sql, y esto no es un test.
+--
+-- Hay dos investigadores, A y B, cada uno con acceso a un solo paciente, y para cada uno una fila en
+-- TODAS las tablas de public. La tabla temporal `filas` guarda esas filas como jsonb: los tests la
+-- recorren, asi que una tabla nueva sin fila aca hace fallar 01_aislamiento.sql.
+
+create temp table filas (tabla text, quien text, fila jsonb, primary key (tabla, quien));
+grant select on filas to authenticated, anon;
+
+-- Identificador fijo de cada cosa: pg_temp.id('sesion', 'A') es siempre el mismo uuid.
+create function pg_temp.id(que text, quien text) returns uuid
+language sql immutable as $$ select md5(que || '/' || quien)::uuid $$;
+
+-- Inserta la fila (las columnas que no vienen toman su valor por omision) y la anota en `filas`.
+create function pg_temp.alta(p_tabla text, p_quien text, p_datos jsonb) returns void
+language plpgsql as $$
+declare
+  columnas text := (select string_agg(quote_ident(k), ', ') from jsonb_object_keys(p_datos) k);
+  resultado jsonb;
+begin
+  execute format('insert into public.%1$I as t (%2$s)
+                  select %2$s from jsonb_populate_record(null::public.%1$I, $1)
+                  returning to_jsonb(t)', p_tabla, columnas)
+    into resultado using p_datos;
+  insert into filas values (p_tabla, p_quien, resultado) on conflict do nothing;
+end $$;
+
+create function pg_temp.sembrar(q text) returns void
+language plpgsql as $$
+declare
+  inicio  constant timestamptz := date_trunc('hour', now());
+  sesion  constant uuid := pg_temp.id('sesion', q);
+  pac     constant uuid := pg_temp.id('paciente', q);
+  disp    constant uuid := pg_temp.id('dispositivo', q);
+  modelo  constant uuid := pg_temp.id('modelo', q);
+  -- Lo que lleva toda fila de las series (ADR-046).
+  comun   constant jsonb := jsonb_build_object('session_id', sesion, 'patient_id', pac, 'session_started_at', inicio);
+begin
+  perform pg_temp.alta('patients', q, jsonb_build_object(
+    'id', pac, 'external_code', 'TEST-' || q, 'cohort', 'affected', 'affected_side', 'left'));
+  perform pg_temp.alta('patient_access', q, jsonb_build_object(
+    'user_id', pg_temp.id('usuario', q), 'patient_id', pac, 'role', 'owner'));
+  perform pg_temp.alta('devices', q, jsonb_build_object(
+    'id', disp, 'role', 'insole_left', 'hw_uid', 'test-' || q));
+  perform pg_temp.alta('firmware_images', q, jsonb_build_object(
+    'id', pg_temp.id('firmware', q), 'version', 'test-' || q, 'target_role', 'insole'));
+  perform pg_temp.alta('feedback_config', q, jsonb_build_object(
+    'id', pg_temp.id('feedback', q), 'patient_id', pac, 'feedback_source', 'mahalanobis'));
+  perform pg_temp.alta('sessions', q, jsonb_build_object(
+    'id', sesion, 'patient_id', pac, 'mode', 'edge', 'reference_foot', 'left', 'started_at', inicio));
+  perform pg_temp.alta('raw_blobs', q, jsonb_build_object(
+    'id', pg_temp.id('tramo', q), 'session_id', sesion, 'device_id', disp, 'chunk_index', 0));
+  perform pg_temp.alta('models', q, jsonb_build_object(
+    'id', modelo, 'patient_id', pac, 'algo', 'mahalanobis', 'class', 'L', 'version', 1, 'status', 'active',
+    'source_session_id', sesion));
+  perform pg_temp.alta('model_deployments', q, jsonb_build_object(
+    'id', pg_temp.id('despliegue', q), 'model_id', modelo, 'device_id', disp, 'status', 'active'));
+  perform pg_temp.alta('session_models', q, jsonb_build_object('session_id', sesion, 'model_id', modelo));
+  perform pg_temp.alta('retrain_jobs', q, jsonb_build_object(
+    'id', pg_temp.id('job', q), 'patient_id', pac, 'model_in', modelo, 'trigger', 'manual', 'status', 'queued'));
+
+  -- Dos zancadas por pie, con los eventos de la primera del izquierdo.
+  perform pg_temp.alta('strides', q, comun || jsonb_build_object(
+    'foot', pie, 'stride_seq', n, 'device_id', disp, 'started_at', inicio + n * interval '1.2 s'))
+  from unnest(array['left', 'right']) pie, generate_series(1, 2) n;
+  perform pg_temp.alta('gait_events', q, comun || jsonb_build_object(
+    'foot', 'left', 'stride_seq', 1, 'type', tipo, 'time', inicio + interval '1.2 s', 't_device', 6200000))
+  from unnest(array['IC', 'MS', 'TO']) tipo;
+  perform pg_temp.alta('feature_vectors', q, comun || jsonb_build_object(
+    'scope', 'left', 'unit_seq', 1, 'left_stride_seq', 1, 'features_source', 'device',
+    'feature_set_version', '1', 'time', inicio + interval '2.4 s', 'features', '{"1": 0.62}'::jsonb));
+  perform pg_temp.alta('anomaly_scores', q, comun || jsonb_build_object(
+    'model_id', modelo, 'scope', 'left', 'unit_seq', 1, 'time', inicio + interval '2.4 s', 'score', 1.5));
+  perform pg_temp.alta('anomaly_raw_snippets', q, comun || jsonb_build_object(
+    'id', pg_temp.id('snippet', q), 'model_id', modelo, 'scope', 'left', 'unit_seq', 1));
+  perform pg_temp.alta('device_status', q, comun || jsonb_build_object(
+    'device_role', 'waist', 't_device', 6000000, 'time', inicio + interval '1 s', 'battery_mv', 3900));
+end $$;
+
+select pg_temp.sembrar('A');
+select pg_temp.sembrar('B');
+
+-- Desde aca, lo que se ejecuta corre como ese investigador, igual que por la Data API.
+create function pg_temp.entrar(quien text) returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', pg_temp.id('usuario', quien), 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+-- Corre una sentencia con la fila como $1 y devuelve cuantas filas toco, o el codigo del error.
+create function pg_temp.intentar(p_sql text, p_fila jsonb default null) returns text
+language plpgsql as $$
+declare
+  n bigint;
+begin
+  execute p_sql using p_fila;
+  get diagnostics n = row_count;
+  return n::text;
+exception when others then
+  return sqlstate;
+end $$;

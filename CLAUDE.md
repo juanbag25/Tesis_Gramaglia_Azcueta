@@ -8,7 +8,7 @@
 
 Sistema de **plantillas inteligentes bilaterales** para **detección personalizada de anomalías de marcha en pacientes post-ACV**, con **feedback vibrotáctil en tiempo real** e **inferencia en el borde (edge)**. Proyecto Final de Carrera de Bioingeniería (ITBA, 16.30), al que el repo llama "la tesis".
 
-**Estado actual:** arquitectura **cerrada** en 4 vistas consolidadas; **diseño detallado terminado**. Decisiones en **ADR-000 a 066**; specs de firmware **SPEC-01 a SPEC-11**. El backlog de investigación **#1–#10 está resuelto**; **#11** (footprint/latencia) y **#12** (selección de features) requieren firmware y dataset. El **esquema de la base está diseñado** (`src/db/schema.sql`: Postgres 17 con series particionadas, zancada como entidad, grants explícitos — ADR-044 a 047) y se crea como **migraciones** al implementar la base (ADR-045). Los **contratos de interfaz** entre firmware, host, worker y base también están definidos (ADR-050 a 056). **El código empezó: la etapa 1 está cerrada** (CI en verde en `master`) del **plan de implementación** (`docs/plan_implementacion.md`: etapas 0 a 9, sin fechas): build del firmware, contratos v1 con su arnés C↔Python, entornos de Python y CI (`src/firmware/README.md`). **La base todavía no existe.** Próximo paso: la etapa 2 (cadena sin hardware) y la 3 en paralelo (pruebas de banco); en paralelo, el protocolo de captura y el trámite con el comité de ética (CP-33, CP-18). **Placa v2 aprobada (ADR-066):** dos versiones para pedir armadas a JLCPCB; los PCB de las dos están dibujados (`hardware/placa_v2_simple/`, 2 capas; `hardware/placa_v2_sofisticada/`, 4 capas), con el DRC en 0.
+**Estado actual:** arquitectura **cerrada** en 4 vistas consolidadas; **diseño detallado terminado**. Decisiones en **ADR-000 a 066**; specs de firmware **SPEC-01 a SPEC-11**. El backlog de investigación **#1–#10 está resuelto**; **#11** (footprint/latencia) y **#12** (selección de features) requieren firmware y dataset. El **esquema de la base** (Postgres 17 con series particionadas, zancada como entidad, grants explícitos — ADR-044 a 047) ya es una cadena de **migraciones** (ADR-045) y se lee en `src/db/schema.sql`, su snapshot. Los **contratos de interfaz** entre firmware, host, worker y base también están definidos (ADR-050 a 056). **El código empezó: la etapa 1 está cerrada** (CI en verde en `master`) del **plan de implementación** (`docs/plan_implementacion.md`: etapas 0 a 9, sin fechas): build del firmware, contratos v1 con su arnés C↔Python, entornos de Python y CI (`src/firmware/README.md`). **La base local ya existe** (`src/db/README.md`); la remota es la compuerta G1. Próximo paso: terminar la etapa 2 (cadena sin hardware: faltan el host y la lectura) y la 3 en paralelo (pruebas de banco); en paralelo, el protocolo de captura y el trámite con el comité de ética (CP-33, CP-18). **Placa v2 aprobada (ADR-066):** dos versiones para pedir armadas a JLCPCB; los PCB de las dos están dibujados (`hardware/placa_v2_simple/`, 2 capas; `hardware/placa_v2_sofisticada/`, 4 capas), con el DRC en 0.
 
 ## Orden de lectura recomendado (onboarding)
 
@@ -32,7 +32,7 @@ Tres reglas de fuente única, todas producto de la auditoría de consistencia de
 |---|---|---|
 | **Detalle de cada dominio** | Las **4 vistas** | Si el maestro y una vista discrepan, **manda la vista** (ADR-039). El maestro es overview + puntero, no una segunda copia. |
 | **Decisiones** | `bitacora_decisiones.md` **y su índice** | El maestro **ya no** mantiene un "Resumen de decisiones" (ADR-039). |
-| **Esquema de la base** | La cadena de **migraciones** (`src/db/supabase/migrations/`) | Se cambia **sólo** con una migración nueva; `src/db/schema.sql` es el snapshot para leerlo, **generado**, no se edita a mano (ADR-045, revisa ADR-037). Mientras la base no exista, `schema.sql` es el diseño. El maestro §11 tiene sólo el mapa de entidades. |
+| **Esquema de la base** | La cadena de **migraciones** (`src/db/supabase/migrations/`) | Se cambia **sólo** con una migración nueva; `src/db/schema.sql` es el snapshot para leerlo, **generado**, no se edita a mano (ADR-045, revisa ADR-037). El maestro §11 tiene sólo el mapa de entidades. |
 | **Cuestiones abiertas** | `docs/cuestiones_pendientes.md` | Todo lo demás apunta ahí; nadie duplica el estado. |
 
 ## Resumen de la arquitectura (lo mínimo que un agente debe saber)
@@ -92,7 +92,7 @@ tesis/
 - **App host / puente:** `src/host/`. Ingesta por BLE, buffer local, puente OTA, UI de control (FastAPI), escritura a Supabase, runtime espejo para modelos de clase H.
 - **Worker de reentrenamiento (Python):** `src/worker/`. Entrena clases E/H/W, cuantiza a int8 (TF/Keras + PTQ), publica modelos al registry.
 - **Placas (KiCad 10):** `hardware/`. Cada placa se dibuja desde `docs/arquitectura/placa_v2.md`, que manda: si el dibujo cambia algo, se corrige primero ese documento. Cada pieza lleva su código de LCSC.
-- **Base de datos:** `src/db/`. El esquema se modifica **sólo con una migración nueva** en `src/db/supabase/migrations/` (CLI de Supabase con `--workdir src/db`); una migración aplicada no se edita y la base remota no se toca a mano. `schema.sql` es un **snapshot generado**: no se edita a mano (ADR-045). *Mientras la base no exista, `schema.sql` es el diseño y es lo que se edita.*
+- **Base de datos:** `src/db/`. El esquema se modifica **sólo con una migración nueva** en `src/db/supabase/migrations/`; una migración aplicada no se edita y la base remota no se toca a mano. `schema.sql` es un **snapshot generado**: no se edita a mano (ADR-045). La base local se levanta, se prueba y da el snapshot con `src/db/scripts/db.py`.
 
 ## Convenciones e invariantes (no romper sin un ADR nuevo)
 
@@ -192,7 +192,7 @@ El registro vivo está en **`docs/cuestiones_pendientes.md`** — **única fuent
 
 **La única que amerita alerta en el onboarding:** **CP-21** (port de `pico-tflmicro` a RP2350) es la **única cuestión abierta que puede voltear una decisión ya tomada** (ADR-020/SPEC-08). El mantenedor de `pico-tflmicro` confirmó en el issue #18 (cerrado el 27/12/2024) que corre en RP2350, pero el README sigue nombrando sólo el RP2040. Se descarta con una prueba de banco aislada, sin necesidad del firmware del proyecto, y conviene hacerla **antes** de escribir firmware que dependa de SPEC-08.
 
-**Con fecha límite propia:** la base tiene que **existir como migraciones antes de la primera captura** (ADR-045), porque después los cambios de esquema dejan de ser gratis. Está diseñada (ADR-044 a 047; CP-23, CP-26 y CP-29 se resolvieron el 2026-10-17) pero todavía no creada.
+**Con fecha límite propia:** la base tiene que **existir como migraciones antes de la primera captura** (ADR-045), porque después los cambios de esquema dejan de ser gratis. Las migraciones ya existen y corren en la base local (2026-12-27); falta la base remota (compuerta G1 del plan).
 
 ## Glosario rápido
 

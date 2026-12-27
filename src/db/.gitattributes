@@ -1,0 +1,4 @@
+# Las migraciones se aplican tal cual: con CRLF, el cuerpo de las funciones cambiaria segun la
+# computadora y el snapshot (schema.sql) daria distinto en Windows y en CI.
+*.sql  text eol=lf
+*.psql text eol=lf

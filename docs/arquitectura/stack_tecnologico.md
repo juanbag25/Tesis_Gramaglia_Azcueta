@@ -51,7 +51,7 @@
 | UI de control (mínima) | **FastAPI** + página web servida por el mismo proceso de ingesta | elegir paciente (alta con tipo de sujeto), orquestar la sesión (provisioning, calibración con poses, verificación, check-in), cambiar el modo, ver estado, disparar OTA | decidido (ADR-033, ADR-043 rev) |
 | App móvil (máxima) | *(a definir)* | ingesta + puente + OTA | a definir |
 | Dashboard | *(a definir: React+Supabase / Streamlit / Plotly Dash)* | visualización clínica | a definir |
-| Migraciones DB | **CLI de Supabase** (proyecto en `src/db/supabase/`, `--workdir src/db`) + **Docker** (base local) | migraciones versionadas, base local reproducible, snapshot `schema.sql`, `db push` desde CI | decidido (ADR-045) |
+| Migraciones DB | **CLI de Supabase** 3.8.0, anclada con npm (`src/db/package-lock.json`; proyecto en `src/db/supabase/`) + **Docker** (base local) | migraciones versionadas, base local reproducible, snapshot `schema.sql`, `db push` desde CI | decidido (ADR-045) |
 | Tests de base | **pgTAP** (`supabase test db`) | aislamiento entre pacientes, grants, RLS en tablas y particiones, integridad, idempotencia | decidido (ADR-045/047) |
 | CI de la base | **GitHub Actions** | base efímera → migraciones → pgTAP → chequeo del snapshot → `db push` desde `master` | decidido (ADR-045) |
 

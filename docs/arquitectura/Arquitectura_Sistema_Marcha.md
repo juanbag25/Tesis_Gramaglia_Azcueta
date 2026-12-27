@@ -215,7 +215,7 @@ La arquitectura es **agnóstica al modelo**: cada modelo declara su **clase** en
 
 ## 11. Esquema — entidades
 
-> **El esquema se define por migraciones** (`src/db/supabase/migrations/`) y se lee en el snapshot **`src/db/schema.sql`** (**ADR-045**, revisa ADR-037); antes de crear la base, `schema.sql` es el diseño. Esta sección mantiene el mapa de entidades; el detalle de columnas, índices y políticas RLS **no se duplica acá**. Definición canónica del backend: **Vista 4**. Diagrama ER: `esquema_base_de_datos.mermaid`.
+> **El esquema se define por migraciones** (`src/db/supabase/migrations/`) y se lee en el snapshot **`src/db/schema.sql`** (**ADR-045**, revisa ADR-037). Esta sección mantiene el mapa de entidades; el detalle de columnas, índices y políticas RLS **no se duplica acá**. Definición canónica del backend: **Vista 4**. Diagrama ER: `esquema_base_de_datos.mermaid`.
 
 | Capa | Tabla | Qué guarda |
 |---|---|---|

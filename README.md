@@ -8,7 +8,7 @@ Sistema wearable que detecta desviaciones **personalizadas** en la marcha de pac
 - ✅ Investigación previa consolidada (bibliografía, catálogo de features, algoritmos).
 - ✅ **Arquitectura cerrada**, en **4 vistas consolidadas** (`docs/arquitectura/vistas/`). El maestro es **índice + overview**, no duplica el detalle de las vistas (ADR-039).
 - ✅ **Diseño detallado terminado** — **ADR-000 a 065** en la bitácora, **SPEC-01 a SPEC-11** de algoritmos de firmware. El backlog de investigación **#1 a #10 está resuelto**; **#11** (footprint/latencia) y **#12** (selección de features) esperan firmware y dataset.
-- ✅ **Esquema de la base diseñado** — Postgres 17 con **series particionadas** + `pg_partman` (ADR-044), **migraciones versionadas** con la CLI de Supabase y CI (ADR-045), **la zancada como entidad** con FK reales e ingesta idempotente (ADR-046) y **grants explícitos + RLS en todas las tablas** (ADR-047). El diseño está en `src/db/schema.sql`; se crea como migraciones al implementar la base.
+- ✅ **Esquema de la base** — Postgres 17 con **series particionadas** + `pg_partman` (ADR-044), **migraciones versionadas** con la CLI de Supabase y CI (ADR-045), **la zancada como entidad** con FK reales e ingesta idempotente (ADR-046) y **grants explícitos + RLS en todas las tablas** (ADR-047). Ya son migraciones, probadas en la base local; se lee en `src/db/schema.sql`. Falta la base remota.
 - ✅ **Contratos de interfaz definidos** — mensajes en Protocol Buffers, enlace BLE, protocolo de OTA, formato de los artefactos, catálogo en TOML, crudo en Parquet y traducción de la hora a UTC (ADR-050 a 056; tabla en la Vista 1 §4).
 - 🔄 **Hardware en banco** — 2 FSR conectados (punta + talón); la próxima revisión del PCB suma medial y lateral con mux (ADR-041) y el cargador de corriente limitada. Checklist en `docs/arquitectura/esquema_alimentacion.md` §7. Placa propia en dos versiones (simple, con el Pico 2 W, y sofisticada, con chips sueltos), aprobada para pedirla armada a JLCPCB (ADR-066); los PCB de las dos ya están dibujados: `docs/arquitectura/placa_v2.md`.
 - 🔄 **Implementación** — etapa 1 ✅: build del firmware, contratos v1 con su arnés C↔Python, entornos de Python y CI (`src/firmware/`, `src/host/`, `src/worker/`; cómo compilar y probar en `src/firmware/README.md`). El orden de trabajo, por etapas y sin fechas, está en `docs/plan_implementacion.md`.
@@ -36,7 +36,7 @@ Este repo está pensado para trabajar con **agentes de IA**: `CLAUDE.md` les da 
 | `docs/plan_implementacion.md` | Plan de implementación: el orden de trabajo por etapas, sin fechas, con el criterio de "listo" de cada una. |
 | `docs/investigacion/` | Bibliografía (22 papers), catálogo de features, pinout, informe de alineación y **documentos de fundamento** (ver `00_INDICE.md`). |
 | `docs/marco_teorico/` | Marco teórico (documento de trabajo). |
-| `src/db/` | **Base de datos:** `supabase/` (migraciones y tests, cuando exista la base) + `schema.sql`, el esquema para leer (ADR-045). |
+| `src/db/` | **Base de datos:** `supabase/` (migraciones, seed y tests) + `schema.sql`, el esquema para leer, + `scripts/db.py` para levantar y probar la base local (ADR-045). |
 | `src/firmware/` | Firmware C/C++ (Pico SDK): `insole/`, `waist/`, `shared/`. |
 | `src/host/` | App de ingesta/puente + UI de control (laptop → celular). |
 | `src/worker/` | Reentrenamiento de modelos (Python). |

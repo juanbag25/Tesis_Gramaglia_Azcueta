@@ -1,0 +1,78 @@
+#:schema https://supabase.com/schemas/config/v1.json
+#
+# Base local y base efimera de CI (ADR-045). La version de la CLI esta anclada en
+# src/db/package.json y fija a su vez la imagen de Postgres.
+#
+# Corren solo los servicios que usa el proyecto: base, login (auth), API de datos, storage y la
+# puerta de entrada (kong). El resto se apaga aca abajo: lo que no se nombra queda prendido.
+# Todas las opciones: https://supabase.com/docs/guides/local-development/cli/config
+
+project_id = "marcha"
+
+[api]
+enabled = true
+port = 54321
+# Solo public (ADR-047): `private` queda afuera a proposito y GraphQL no se usa.
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+# Tope de filas por respuesta, igual que en la nube: el que lee series largas tiene que paginar.
+max_rows = 1000
+# Una tabla nueva no existe para la API hasta que una migracion le da su GRANT (ADR-047).
+auto_expose_new_tables = false
+
+[db]
+port = 54322
+shadow_port = 54320
+# La misma version mayor que la base remota (ADR-044).
+major_version = 17
+health_timeout = "2m"
+
+[db.migrations]
+enabled = true
+
+# Solo datos sinteticos (ADR-047). El seed corre en `start` y en `db reset`, nunca en `db push`.
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+# Los buckets y sus politicas estan en la migracion base, no aca: asi llegan igual a la nube.
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[storage.s3_protocol]
+enabled = false
+
+[storage.vector]
+enabled = false
+
+[auth]
+enabled = true
+jwt_expiry = 3600
+# Nadie se registra solo: el usuario del investigador lo crea el seed (local) o los autores (nube).
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+# ---- Apagados -------------------------------------------------------------------------------
+
+# Panel web para mirar la base. Para usarlo: poner true, `db.py apagar` y `db.py levantar`
+# (la primera vez baja unos 450 MB). http://127.0.0.1:54323
+[studio]
+enabled = false
+port = 54323
+
+[realtime]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
