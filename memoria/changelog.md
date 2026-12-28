@@ -2,6 +2,17 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-27 — Etapa 3: la adquisición de los PCB actuales y su prueba de banco (ADR-014, 026, 058, 065)
+
+- **Los drivers de los sensores existen**, detrás de `boards/placa.h`: los FSR por ADC y DMA (1 kHz por sensor, suma de 10 lecturas) y el MPU-6050 por I²C y DMA, juntos en un tick de 100 Hz con un solo instante y un solo número de muestra. Corre en el core 1 y es la misma adquisición que va a usar la etapa 4. Si el IMU no contesta, la muestra sale con los FSR y sin IMU, y el driver lo busca de nuevo cada 0,1 s.
+- **Firmware `sensores`** (`src/firmware/bench/sensores/`): manda cada muestra por la consola USB, sin radio ni AHRS. `fw.py` lo compila y lo graba, y CI lo compila.
+- **`src/firmware/tools/capturar.py`:** muestra las señales en vivo, guarda la captura en `~/capturas_marcha` y la resume; en las de más de 2 minutos suma la estabilización térmica del IMU (B5).
+- **Tests:** el paso de registros a unidades y la decimación son C puro en `shared/sensores/`, con su test en la computadora.
+- **Probado con una plantilla (2026-12-28):** 100,00 muestras por segundo y ninguna perdida en 24.793 (4 minutos). Quieta da 0,97 g, con ~2 mg de ruido y el giro a ~1 °/s de offset. Cada FSR responde sin mover al otro; apretando con la mano llegaron al 10 % (punta) y al 14 % (talón) del tope.
+- **Zumbido de 50 Hz en los FSR:** en otra prueba a mano, con la placa por USB, los dos captaron la red con hasta ±7.600 cuentas, y parecía presión: Juan había tocado los contactos con el dedo. `capturar.py` ahora lo detecta y lo avisa.
+- **Queda para más adelante (Juan):** la saturación de los FSR (B6), que necesita la plantilla montada en la zapatilla, y la estabilización térmica (B5).
+- **Docs:** SPEC-04 (el detalle del driver que ADR-026 había dejado para esta etapa), `src/firmware/README.md` y `memory.md`.
+
 ## 2026-12-27 — Etapa 2, bloque 2: el host, con la cintura simulada (ADR-033, 043, 046, 049, 055, 056)
 
 - **El camino de los datos anda completo en la computadora:** una sesión sintética de los tres equipos pasa por el host al Parquet y a la base local, con el usuario del investigador. Reenviar todo el lote deja las filas y los archivos iguales.

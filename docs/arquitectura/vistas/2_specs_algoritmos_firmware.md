@@ -119,6 +119,12 @@
 
 **Interno.** driver I²C (MPU-6050) → calibración → **Fusion AHRS (Madgwick, 6-DOF)** → *gravity removal*.
 
+**Driver del MPU-6050 (implementado el 2026-12-27; es el detalle que ADR-026 dejó para esta spec).** Código: `src/firmware/shared/sensores/mpu6050.c` (registros y unidades, con su test en la computadora) y `src/firmware/boards/banco_pico2w/` (`imu.c` y `adquisicion.c`).
+- **Configuración**, después de reiniciar el sensor: `PWR_MGMT_1 = 0x01` (despierto, con el reloj del giro), `SMPLRT_DIV = 0` y `CONFIG = 3` (1 kHz interno; filtro de 44 Hz en la aceleración y 42 Hz en el giro), `ACCEL_CONFIG` y `GYRO_CONFIG = 0x18` (±16 g y ±2000 °/s, los rangos de ADR-065). Cada registro se vuelve a leer para comprobarlo.
+- **Lectura:** en cada tick, los 14 registros de datos de corrido, por I²C a 400 kHz y DMA (~0,4 ms). Así la aceleración, la temperatura y el giro son del mismo instante.
+- **Alineación con los FSR:** el filtro del IMU atrasa la señal ~4,9 ms y la suma de 10 lecturas de los FSR, ~5 ms. Los dos sensores de una muestra quedan alineados, y el instante de la muestra es el del tick.
+- **Si el IMU no contesta**, la muestra sale igual, con sus FSR y el IMU en "sin dato" (ADR-065). El driver lo busca y lo configura de nuevo cada 0,1 s.
+
 **Calibración.**
 - **Estática** ("dejar quieto", después del gate térmico —temperatura estable del MPU-6050, ADR-043 rev; cuánto tarda, CP-25—, sin vibración): bias de giro (promedio), offset de accel (nivelado).
 - **Runtime:** re-zero del bias de giro durante el ***stance*** (detectado por FSR) → reduce deriva; sinérgico con el ZUPT.

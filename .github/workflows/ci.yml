@@ -1,4 +1,4 @@
-# CI de la etapa 1 del plan de implementación: los dos firmwares compilan, los tests de C corren
+# CI de la etapa 1 del plan de implementación: los firmwares compilan, los tests de C corren
 # en la computadora, el código generado coincide con sus fuentes y los contratos van y vuelven
 # entre C y Python (ADR-050 punto 8, ADR-054 punto 3, ADR-021).
 #
@@ -62,7 +62,7 @@ jobs:
       - name: Instalar CMake y Ninja
         run: uv run --no-project --python 3.13 src/firmware/tools/instalar_toolchain.py --solo cmake,ninja
 
-      - name: Tests de C en la computadora (muestra, fragmentos, mensajes, catálogo, golden vector)
+      - name: Tests de C en la computadora (muestra, fragmentos, mensajes, catálogo, sensores, golden vector)
         run: uv run --no-project --python 3.13 src/firmware/tools/fw.py probar
 
       - name: Entorno de contratos (lockfile)
@@ -77,7 +77,7 @@ jobs:
         run: uv run --project src/firmware/shared/python pytest src/firmware/shared/python -v
 
   firmware:
-    name: Firmwares (plantilla y cintura)
+    name: Firmwares (plantilla, cintura y pruebas de banco)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -106,6 +106,8 @@ jobs:
             src/firmware/build/banco_pico2w/insole/plantilla.elf
             src/firmware/build/banco_pico2w/waist/cintura.uf2
             src/firmware/build/banco_pico2w/waist/cintura.elf
+            src/firmware/build/banco_pico2w/bench/sensores/sensores.uf2
+            src/firmware/build/banco_pico2w/bench/sensores/sensores.elf
 
   python:
     name: Entorno ${{ matrix.componente }}

@@ -1,7 +1,8 @@
 # Firmware de las plantillas y la cintura: C con el Pico SDK, bare-metal (ADR-010, ADR-025).
 #
 # Dos modos de compilación:
-#   - firmware (por defecto): `plantilla` y `cintura` para la placa elegida con PLACA.
+#   - firmware (por defecto): `plantilla`, `cintura` y las pruebas de banco (bench/), para la placa
+#     elegida con PLACA.
 #   - MARCHA_PC=ON: sólo el C puro de shared/ y sus tests, con el compilador de la computadora
 #     y sin el Pico SDK. Es el lado C del arnés C<->Python (ADR-021, nota del 2026-11-08).
 #
@@ -58,3 +59,4 @@ add_subdirectory(shared)
 add_subdirectory(boards/${PLACA})
 add_subdirectory(insole)
 add_subdirectory(waist)
+add_subdirectory(bench/sensores)

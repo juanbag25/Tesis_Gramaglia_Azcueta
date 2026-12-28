@@ -2,10 +2,9 @@
  * Plantilla (insole). Esqueleto de la etapa 1: arranca la placa, se presenta por la consola y
  * enlaza los contratos compartidos, para que CI pruebe que compilan para el micro.
  *
- * Lo que viene (plan, etapa 4): adquisición en el core 1 (ADC a ~1 kHz con DMA y decimación x10,
- * IMU por DMA en el tick — ADR-014, ADR-026), AHRS (SPEC-04), eventos IC/TO/MS con su stride_seq
- * (SPEC-01, SPEC-02), muestras por UDP y eventos por TCP, sincronización (ADR-004, ADR-061) y los
- * comandos de SPEC-11.
+ * Lo que viene (plan, etapa 4): la adquisición de placa.h en el core 1 (bench/sensores/ ya la
+ * usa), AHRS (SPEC-04), eventos IC/TO/MS con su stride_seq (SPEC-01, SPEC-02), muestras por UDP y
+ * eventos por TCP, sincronización (ADR-004, ADR-061) y los comandos de SPEC-11.
  */
 #include <stdio.h>
 

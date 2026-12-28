@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Un comando para compilar, otro para grabar y otro para los tests de C (plan, etapa 1).
 
-    uv run src/firmware/tools/fw.py compilar            # plantilla y cintura, para la placa elegida
-    uv run src/firmware/tools/fw.py grabar cintura      # o plantilla; con el Pico conectado por USB
+    uv run src/firmware/tools/fw.py compilar            # todos, para la placa elegida
+    uv run src/firmware/tools/fw.py grabar sensores     # o plantilla, o cintura; con el Pico por USB
     uv run src/firmware/tools/fw.py probar              # el C puro de shared/ y sus tests, en la PC
 
 Usa CMake, Ninja y picotool de ~/.pico-sdk en las versiones ancladas (tools/instalar_toolchain.py
@@ -29,7 +29,11 @@ EXE = ".exe" if sys.platform == "win32" else ""
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from instalar_toolchain import CMAKE_VERSION, NINJA_VERSION  # noqa: E402
 
-FIRMWARES = {"plantilla": "insole/plantilla", "cintura": "waist/cintura"}
+FIRMWARES = {
+    "plantilla": "insole/plantilla",
+    "cintura": "waist/cintura",
+    "sensores": "bench/sensores/sensores",  # prueba de banco B5 y B6: ver tools/capturar.py
+}
 
 
 def versiones() -> dict[str, str]:
@@ -94,7 +98,11 @@ def grabar(firmware: str, placa: str) -> None:
     picotool = herramienta(f"picotool/{versiones()['picotoolVersion']}/picotool/picotool{EXE}")
     # -x: arranca al terminar; -f: si el firmware que corre tiene la interfaz de reset por USB,
     # lo pasa solo a BOOTSEL.
-    correr([picotool, "load", "-x", "-f", str(uf2)])
+    try:
+        correr([picotool, "load", "-x", "-f", str(uf2)])
+    except subprocess.CalledProcessError:
+        sys.exit("\nNo se grabó. Si el Pico trae otro firmware, desenchufarlo, volver a enchufarlo con el botón "
+                 "BOOTSEL apretado y repetir.")
 
 
 def probar(limpiar: bool) -> None:
@@ -111,7 +119,7 @@ def probar(limpiar: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="accion", required=True)
-    c = sub.add_parser("compilar", help="compila plantilla y cintura")
+    c = sub.add_parser("compilar", help="compila todos los firmwares")
     c.add_argument("--placa", default="banco_pico2w")
     c.add_argument("--limpiar", action="store_true", help="borra la carpeta de compilación antes")
     g = sub.add_parser("grabar", help="graba un firmware por USB con picotool")
