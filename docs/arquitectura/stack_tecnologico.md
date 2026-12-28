@@ -44,7 +44,8 @@
 |---|---|---|---|
 | DB / plataforma | **Supabase** (Postgres 17 + Storage + Auth) | persistencia, storage de modelos, auth/RLS | decidido (ADR-006/007/044) |
 | Series particionadas | **`pg_partman`** + **`pg_cron`** (extensiones de Postgres en Supabase) | particiones mensuales creadas por adelantado; mantenimiento diario y cierre de particiones | decidido (ADR-044/047) |
-| Worker y host ↔ DB | **supabase-py** | worker: pull datos / push modelos; host: upsert de series, sesiones y blobs | candidato |
+| Worker y host ↔ DB | **supabase-py** | worker: pull datos / push modelos; host: upsert de series, sesiones y blobs | en uso (host, etapa 2 del plan) |
+| Buffer local del host | **`sqlite3`** (biblioteca estándar) | cola en disco de lo que falta escribir en la base (Vista 4 §4) | en uso (etapa 2 del plan) |
 | App host (mínima) | **bleak** (Python) | central BLE, ingesta | decidido (ADR-033) |
 | Mensajes (host y worker) | **protobuf** (librería oficial de Python, código generado desde `mensajes.proto`) | leer y escribir los mensajes del equipo | decidido (ADR-050) |
 | Crudo (escritura) | **pyarrow** (Parquet + zstd) | el host escribe el crudo por tramos | decidido (ADR-055) |

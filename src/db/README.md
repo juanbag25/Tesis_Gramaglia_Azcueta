@@ -29,6 +29,7 @@ uv run src/db/scripts/db.py apagar       # la frena; los datos quedan
 
 - La API queda en `http://127.0.0.1:54321` y Postgres en el puerto `54322`. El panel web (Studio) está apagado; cómo prenderlo está en `config.toml`.
 - El seed deja el usuario del investigador y tres pacientes sintéticos. Una sesión completa —crudo, zancadas, eventos y estado— se genera pasando una sesión sintética por el host (`src/host/README.md`).
+- `levantar` escribe además `src/db/.env.local` (git lo ignora) con la dirección, las claves y el usuario de la base local: de ahí los toman el host y el worker.
 - **Sólo datos sintéticos.** Los puertos se abren en todas las redes de la computadora, no sólo en `127.0.0.1`, y las claves de la base local son las públicas de Supabase: en una red compartida conviene apagarla al terminar.
 
 ## Cómo cambia el esquema (ADR-045)

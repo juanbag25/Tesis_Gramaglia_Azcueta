@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.165",
     "uvicorn>=0.55",
     "pyarrow>=26",
+    "supabase>=2.34",
 ]
 
 [dependency-groups]
@@ -33,3 +34,5 @@ module-root = ""
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# La propia supabase-py usa parámetros que postgrest y storage3 ya marcan como viejos.
+filterwarnings = ["ignore:The '(timeout|verify)' parameter is deprecated:DeprecationWarning"]

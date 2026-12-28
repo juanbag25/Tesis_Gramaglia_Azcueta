@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marcha · panel de la sesión</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <h1>Marcha</h1>
+    <p id="base" class="suave"></p>
+    <details id="cola">
+      <summary><span class="punto"></span><span id="cola-texto">Conectando con el host…</span></summary>
+      <div class="desplegado">
+        <ul id="cola-errores"></ul>
+        <button type="button" id="reintentar">Volver a intentar</button>
+      </div>
+    </details>
+  </header>
+
+  <p id="aviso" class="aviso" role="alert" hidden></p>
+
+  <main>
+    <section class="pasos" aria-label="Pasos de la sesión">
+      <form id="form-entrar" class="tarjeta" hidden>
+        <h2>Entrar a la base</h2>
+        <p id="entrar-motivo" class="suave"></p>
+        <div id="entrar-campos">
+          <label>Correo <input name="usuario" type="email" autocomplete="username"></label>
+          <label>Clave <input name="clave" type="password" autocomplete="current-password"></label>
+        </div>
+        <p class="error" role="alert"></p>
+        <button class="principal">Entrar</button>
+      </form>
+
+      <ol>
+        <li data-paso="1">
+          <h2>Conexión</h2>
+          <p class="resumen"></p>
+          <button type="button" class="enlace" id="desconectar" hidden>Desconectar</button>
+          <form class="cuerpo" id="form-conectar">
+            <label>De dónde vienen los datos
+              <select name="fuente">
+                <option value="ble">Cintura por Bluetooth</option>
+                <option value="sintetica">Marcha sintética</option>
+                <option value="grabacion">Sesión grabada en esta computadora</option>
+              </select>
+            </label>
+            <div class="grupo" data-fuente="sintetica">
+              <label>Duración (s) <input name="duracion_s" type="number" min="5" max="3600" value="120" required></label>
+              <label>Muestras perdidas (%) <input name="perdidas" type="number" min="0" max="50" step="0.1" value="0" required></label>
+              <label>Pie sin cruce de carga
+                <select name="sin_cruce">
+                  <option value="">Ninguno</option>
+                  <option value="left">Izquierdo</option>
+                  <option value="right">Derecho</option>
+                </select>
+              </label>
+            </div>
+            <div class="grupo" data-fuente="grabacion">
+              <label class="ancho">Sesión <select name="grabacion"></select></label>
+            </div>
+            <div class="grupo" data-fuente="sintetica grabacion">
+              <label>Velocidad
+                <select name="velocidad">
+                  <option value="1">Tiempo real</option>
+                  <option value="5">5 veces más rápido</option>
+                </select>
+              </label>
+            </div>
+            <p class="error" role="alert"></p>
+            <button class="principal">Conectar</button>
+          </form>
+        </li>
+
+        <li data-paso="2">
+          <h2>Paciente y modo</h2>
+          <p class="resumen"></p>
+          <button type="button" class="enlace" data-abrir hidden>Cambiar</button>
+          <div class="cuerpo">
+            <form id="form-preparar">
+              <label>Paciente <select name="paciente" required></select></label>
+              <button type="button" class="enlace" id="abrir-paciente">Dar de alta un paciente</button>
+              <div class="grupo">
+                <label>Modo
+                  <select name="modo">
+                    <option value="exploratory">Exploratoria</option>
+                    <option value="operational">Operativa</option>
+                    <option value="edge" disabled>Edge (falta un modelo)</option>
+                  </select>
+                </label>
+                <label>Lugar
+                  <select name="entorno">
+                    <option value="lab">Laboratorio</option>
+                    <option value="clinic">Clínica</option>
+                    <option value="home">Casa</option>
+                  </select>
+                </label>
+              </div>
+              <p class="error" role="alert"></p>
+              <button class="principal">Preparar</button>
+            </form>
+            <form id="form-paciente" class="interior" hidden>
+              <h3>Paciente nuevo</h3>
+              <label>Código anónimo <input name="codigo" maxlength="40" required autocomplete="off"></label>
+              <p class="suave">Sin nombre, documento ni otro dato que lo identifique.</p>
+              <div class="grupo">
+                <label>Condición
+                  <select name="condicion">
+                    <option value="healthy">Sano</option>
+                    <option value="left">Afectado, lado izquierdo</option>
+                    <option value="right">Afectado, lado derecho</option>
+                  </select>
+                </label>
+                <label>Año de nacimiento <input name="nacimiento" type="number" min="1900" max="2030" placeholder="Opcional"></label>
+              </div>
+              <p class="error" role="alert"></p>
+              <button class="principal">Dar de alta</button>
+              <button type="button" id="cancelar-paciente">Cancelar</button>
+            </form>
+          </div>
+        </li>
+
+        <li data-paso="3">
+          <h2>Preparación del equipo</h2>
+          <p class="resumen"></p>
+        </li>
+
+        <li data-paso="4">
+          <h2>Temperatura de los IMU</h2>
+          <p class="resumen"></p>
+        </li>
+
+        <li data-paso="5">
+          <h2>Calibración</h2>
+          <p class="resumen"></p>
+          <button type="button" class="enlace" data-abrir hidden>Repetir</button>
+          <div class="cuerpo">
+            <div class="pose">
+              <p><strong>Sentado</strong>, con los dos pies en el aire y quietos.</p>
+              <button type="button" data-pose="sentado">Medir</button>
+            </div>
+            <div class="pose">
+              <p><strong>Parado</strong>, quieto, con el peso en los dos pies.</p>
+              <button type="button" data-pose="parado">Medir</button>
+            </div>
+            <p class="error" role="alert"></p>
+          </div>
+        </li>
+
+        <li data-paso="6">
+          <h2>Verificación</h2>
+          <div class="cuerpo">
+            <ul id="verificacion"></ul>
+            <p class="error" role="alert"></p>
+            <button type="button" class="principal" id="iniciar">Iniciar la sesión</button>
+          </div>
+        </li>
+
+        <li data-paso="7">
+          <h2>Sesión</h2>
+          <p class="resumen"></p>
+          <div class="cuerpo">
+            <p class="error" role="alert"></p>
+            <button type="button" class="principal" id="cerrar">Cerrar la sesión</button>
+          </div>
+        </li>
+
+        <li data-paso="8">
+          <h2>Cierre</h2>
+          <p class="resumen"></p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="vivo" aria-label="En vivo">
+      <div class="cabecera">
+        <dl class="cifras">
+          <div><dt>Tiempo de sesión</dt><dd id="c-tiempo">—</dd></div>
+          <div><dt>Zancadas izquierdas</dt><dd id="c-left">—</dd></div>
+          <div><dt>Zancadas derechas</dt><dd id="c-right">—</dd></div>
+          <div><dt>Muestras perdidas</dt><dd id="c-perdidas">—</dd></div>
+        </dl>
+        <button type="button" id="congelar" aria-pressed="false" title="Sólo se detiene el dibujo: la grabación sigue">Congelar</button>
+      </div>
+
+      <div class="tarjeta graficos" id="graficos" tabindex="0" role="group"
+           aria-label="Señales de los últimos 8 segundos. Con las flechas se recorre el tiempo.">
+        <figure data-rol="insole_left">
+          <figcaption>
+            <strong>Pie izquierdo</strong>
+            <span class="clave punta">Punta</span><span class="clave talon">Talón</span><span class="suave">cuentas del ADC</span>
+            <span class="clave acel">Aceleración</span><span class="suave">módulo, en g</span>
+          </figcaption>
+          <canvas></canvas>
+        </figure>
+        <figure data-rol="insole_right">
+          <figcaption>
+            <strong>Pie derecho</strong>
+            <span class="clave punta">Punta</span><span class="clave talon">Talón</span><span class="suave">cuentas del ADC</span>
+            <span class="clave acel">Aceleración</span><span class="suave">módulo, en g</span>
+          </figcaption>
+          <canvas></canvas>
+        </figure>
+        <figure data-rol="waist">
+          <figcaption>
+            <strong>Cintura</strong>
+            <span class="clave acel">Aceleración</span><span class="suave">módulo, en g</span>
+          </figcaption>
+          <canvas></canvas>
+        </figure>
+        <p id="vacio">Las señales aparecen cuando arranca la sesión.</p>
+        <p class="suave nota">IC: contacto inicial · MS: apoyo medio · TO: despegue de la punta. Con asterisco, los
+          eventos marcados (baja confianza o sin cruce de carga).</p>
+        <div id="globo" hidden></div>
+      </div>
+
+      <div class="tablas">
+        <div class="tarjeta">
+          <h2>Estado de los equipos</h2>
+          <div class="deslizable">
+            <table>
+              <thead><tr><th>Equipo</th><th>Enlace</th><th>Batería</th><th>IMU</th><th>Prendido</th><th>Perdidas</th><th>Reloj</th></tr></thead>
+              <tbody id="equipos"></tbody>
+            </table>
+          </div>
+          <p class="suave" id="recta"></p>
+        </div>
+        <div class="tarjeta">
+          <h2>Últimos eventos</h2>
+          <div class="deslizable">
+            <table>
+              <thead><tr><th>Hora</th><th>Pie</th><th>Evento</th><th>Zancada</th><th>Confianza</th><th>Marcas</th></tr></thead>
+              <tbody id="eventos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

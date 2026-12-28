@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 import re
 import shutil
@@ -25,6 +26,8 @@ from pathlib import Path
 
 DB = Path(__file__).resolve().parents[1]
 SNAPSHOT = DB / "schema.sql"
+SEED = DB / "supabase" / "seed.sql"
+ENTORNO = DB / ".env.local"  # git lo ignora
 CLI = DB / "node_modules" / ".bin" / ("supabase.cmd" if sys.platform == "win32" else "supabase")
 
 ENCABEZADO = """\
@@ -123,6 +126,26 @@ def snapshot(verificar: bool) -> None:
     sys.exit("schema.sql no coincide con las migraciones: correr `uv run src/db/scripts/db.py snapshot` y commitearlo.")
 
 
+def anotar_entorno() -> None:
+    """Deja en .env.local cómo entrar a la base local: de ahí lo leen el host y el worker."""
+    r = cli("status", "-o", "json", capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        sys.exit(f"La base arrancó, pero no informa sus claves:\n{r.stderr}")
+    estado = json.loads(r.stdout)
+    usuario = re.search(r"'([^']+@[^']+)',\s*extensions\.crypt\('([^']+)'", SEED.read_text(encoding="utf-8"))
+    lineas = [
+        "# GENERADO por `db.py levantar`: la base LOCAL, con las claves públicas de desarrollo de Supabase",
+        "# y el usuario del seed. No sirven para ninguna otra base.",
+        f"SUPABASE_URL={estado['API_URL']}",
+        f"SUPABASE_PUBLISHABLE_KEY={estado['PUBLISHABLE_KEY']}",
+        f"SUPABASE_SECRET_KEY={estado['SECRET_KEY']}",
+        f"MARCHA_USUARIO={usuario[1]}",
+        f"MARCHA_CLAVE={usuario[2]}",
+    ]
+    ENTORNO.write_text("\n".join(lineas) + "\n", encoding="utf-8", newline="\n")
+    print(f"Cómo entrar a la base local: {ENTORNO.relative_to(DB.parents[1]).as_posix()}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="orden", required=True)
@@ -148,7 +171,10 @@ def main() -> None:
         "migracion": lambda: ("migration", "new", args.nombre),
         "apagar": lambda: ("stop", *(["--no-backup"] if args.borrar else [])),
     }
-    sys.exit(cli(*ordenes[args.orden]()).returncode)
+    codigo = cli(*ordenes[args.orden]()).returncode
+    if args.orden == "levantar" and codigo == 0:
+        anotar_entorno()
+    sys.exit(codigo)
 
 
 if __name__ == "__main__":

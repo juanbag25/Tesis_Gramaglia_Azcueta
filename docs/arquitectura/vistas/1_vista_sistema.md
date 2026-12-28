@@ -107,8 +107,8 @@ Principio: **dos canales por enlace**, uno optimizado para latencia y otro para 
 | OTA | Aviso → pedazos → acuses con retoma → SHA-256 → conmutación; firmware sobre el A/B del bootrom | `shared/` + host | ADR-052 |
 | Artefactos | Sobre: cabecera fija + contenido por tipo + huella SHA-256 | escritor en el worker, lector en la cintura | ADR-053 |
 | Catálogo | `features.toml` + tabla de C generada; set activo como lista de ids | `shared/catalogo/` | ADR-054 |
-| Crudo | Parquet por sesión, equipo y tramo de minutos | el host escribe, el worker lee | ADR-055 |
-| Hora | `t_device` (cuenta de la cintura) → UTC con una recta por sesión | host + `sessions` | ADR-056 |
+| Crudo | Parquet por sesión, equipo y tramo de minutos | `contratos/crudo.py` (Python): el host escribe, el worker lee | ADR-055 |
+| Hora | `t_device` (cuenta de la cintura) → UTC con una recta por sesión | `contratos/hora.py` (Python) + `sessions` | ADR-056 |
 
 **Qué canal lleva cada mensaje (ADR-050).** Los mensajes por zancada de las plantillas van por el canal confiable: son la identidad de la zancada y no se pueden perder.
 

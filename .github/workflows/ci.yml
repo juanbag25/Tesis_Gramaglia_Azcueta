@@ -3,7 +3,8 @@
 # entre C y Python (ADR-050 punto 8, ADR-054 punto 3, ADR-021).
 #
 # Y de la etapa 2: una base efímera recibe todas las migraciones desde cero, pasa la suite pgTAP y
-# da el mismo schema.sql que está commiteado (ADR-045, ADR-047).
+# da el mismo schema.sql que está commiteado (ADR-045, ADR-047); una sesión sintética pasa por el
+# host hasta esa base, y reenviar el mismo lote no duplica nada (ADR-046).
 #
 # Las versiones son las mismas que en las computadoras de los autores: el SDK, el toolchain y
 # picotool salen del bloque de src/firmware/CMakeLists.txt; CMake y Ninja, de
@@ -152,5 +153,13 @@ jobs:
 
       - name: schema.sql es el que arman las migraciones
         run: uv run --no-project --python 3.13 src/db/scripts/db.py snapshot --verificar
+
+      - name: Entorno del host (lockfile)
+        run: uv sync --locked --project src/host
+
+      - name: Una sesión sintética por el host hasta la base
+        env:
+          MARCHA_EXIGIR_BASE: "1"
+        run: uv run --project src/host pytest src/host/tests/test_base.py -v
 
       # Cuando exista el proyecto remoto (compuerta G1), acá va `db push` desde master (ADR-045, punto 4).

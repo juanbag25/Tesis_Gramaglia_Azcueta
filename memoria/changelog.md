@@ -2,6 +2,17 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-27 — Etapa 2, bloque 2: el host, con la cintura simulada (ADR-033, 043, 046, 049, 055, 056)
+
+- **El camino de los datos anda completo en la computadora:** una sesión sintética de los tres equipos pasa por el host al Parquet y a la base local, con el usuario del investigador. Reenviar todo el lote deja las filas y los archivos iguales.
+- **`src/host/`:** una sola interfaz para la cintura, con dos fuentes que entregan los mismos bytes: por BLE con `bleak`, o simulada (el generador sintético o una sesión ya grabada). Encima, los mensajes, las fases de la sesión, los tramos Parquet, la recta a UTC, una cola en disco que aguanta los cortes de la base y el panel en vivo.
+- **`contratos/crudo.py` y `contratos/hora.py`:** el formato del crudo y la recta a UTC, compartidos con el worker.
+- **Lo que los ADR no decían y quedó así:** al arrancar se cierran como `unclean` sólo las sesiones que abrió ese host, porque en la base puede haber otra en curso desde otra computadora; una reproducción se guarda sólo en una base local; una zancada cuyo IC no llegó se guarda igual, con `baja_confianza`; las capturas van con `adaptation_enabled = false`; y la copia del crudo queda en la computadora después de subir.
+- **`db.py levantar`** deja la dirección, las claves y el usuario de la base local en `src/db/.env.local`, que git ignora.
+- **CI:** el trabajo `base` pasa además una sesión sintética por el host hasta la base efímera.
+- **Falta, y entra en la etapa 4:** el BLE con el equipo real, el gate térmico, el indicador de quietud, el registro de la sincronización y `continues_session_id`.
+- **Docs:** `src/host/README.md`, `src/db/README.md`, Vista 1 §4, `stack_tecnologico.md`, `CLAUDE.md` y `memory.md`.
+
 ## 2026-12-27 — Etapa 2, bloque 1: la base local existe (ADR-044 a 047)
 
 - **Migración base** (`src/db/supabase/migrations/`): el diseño de `schema.sql` corrió por primera vez contra una base (PostgreSQL 17.12, `pg_partman` 5.3.1, `pg_cron` 1.6.4) y ninguna tabla cambió. Se le sumó:
