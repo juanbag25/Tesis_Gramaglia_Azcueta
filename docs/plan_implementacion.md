@@ -12,7 +12,7 @@
 2. **Primero, los cimientos para iterar rápido:** lo que hace barato escribir código nuevo, probarlo sin hardware y ver el resultado.
 3. **Las pruebas técnicas, donde destraban:** aisladas, en paralelo y antes del código que depende de ellas. Ninguna frena lo que no depende de ella.
 4. **El camino crítico es llegar a los datos y al primer modelo:** la captura exploratoria —crudo de los tres equipos más los eventos y las zancadas numeradas por la plantilla, con las features calculadas off-device (ADR-005 rev c, ADR-015, ADR-046, ADR-048)— y la evaluación de Mahalanobis, el primer escalón de la Vista 3 §7.1. Lo demás avanza en paralelo, sin salir del plan.
-5. **Con los PCB que ya están hechos.** Todas las etapas se hacen con los PCB actuales (el "prototipo de banco" de los ADR): Pico 2 W, MPU-6050 y 2 FSR por plantilla (Vista 1 §1, `esquema_alimentacion.md`). Son temporales, para hacer pruebas: alcanza con que anden y capten datos, y no se dedica tiempo a revisar ni mejorar su alimentación, salvo lo que es de seguridad (etapa 0). La placa v2 (ADR-066) la trae resuelta, llega más adelante y ninguna etapa la espera; lo que hay que hacer cuando esté va aparte, al final de la §4.
+5. **Con los PCB que ya están hechos.** El desarrollo y las pruebas se hacen con los PCB actuales (el "prototipo de banco" de los ADR): Pico 2 W, MPU-6050 y 2 FSR por plantilla (Vista 1 §1, `esquema_alimentacion.md`). Son temporales, para hacer pruebas: alcanza con que anden y capten datos, y no se dedica tiempo a revisar ni mejorar su alimentación, salvo lo que es de seguridad (etapa 0). La placa v2 (ADR-066) la trae resuelta, llega más adelante y ninguna etapa la espera. Las capturas con personas se harán probablemente con ella, sin descartar los actuales (etapa 0). Lo que hay que hacer cuando esté va aparte, al final de la §4.
 
 ## 2. Carriles y reparto
 
@@ -74,9 +74,9 @@ flowchart LR
 
 ### Etapa 0 — Arranque (no es código; empieza ya y corre en paralelo con todo)
 
-- **Comité de ética (CP-18).** Iniciar el trámite ya: un comité tarda, y es la compuerta de toda captura con personas, incluidos los voluntarios sanos. El pedido lleva el borrador de protocolo (CP-33); la descripción del equipo, con la seguridad de la celda, que va pisada si queda dentro de la plantilla (`esquema_alimentacion.md` §7, ítem 7; CP-41); el consentimiento; la anonimización (`external_code`, PII mínima); la seguridad de los datos (RLS por paciente); el nivel de pairing (passkey fijo, ADR-028) y el borrado al reasignar la cintura. **Conviene preguntar en el mismo trámite** si las pruebas de desarrollo en las que los autores caminan con el equipo —datos que no entran al dataset— necesitan aprobación: de eso depende cuándo se puede afinar la detección de pasos con marcha real y hacer el piloto.
+- **Comité de ética (CP-18).** Iniciar el trámite ya: un comité tarda, y es la compuerta de toda captura con personas, incluidos los voluntarios sanos. El pedido lleva el borrador de protocolo (CP-33); la descripción del equipo —la placa v2 y también los PCB actuales, para no descartar ninguno—, con la seguridad de la celda, que va en la carcasa y no bajo el pie (`esquema_alimentacion.md` §7, ítem 7; CP-41); el consentimiento; la anonimización (`external_code`, PII mínima); la seguridad de los datos (RLS por paciente); el nivel de pairing (passkey fijo, ADR-028) y el borrado al reasignar la cintura. **Conviene preguntar en el mismo trámite** si las pruebas de desarrollo en las que los autores caminan con el equipo —datos que no entran al dataset— necesitan aprobación: de eso depende cuándo se puede afinar la detección de pasos con marcha real y hacer el piloto.
 - **Protocolo de captura (CP-33).** Borrador: con quién, cuántos, qué tareas y qué anomalías inducidas; la calibración de ~200 zancadas por pie en tandas (ADR-060); la captura piloto (ADR-042); y la validación del patrón "riesgo" con voluntarios sanos antes de usar el feedback con pacientes (SPEC-09).
-- **Hardware de las primeras capturas.** Las capturas con personas de la etapa 5 se hacen con los **PCB actuales** —Pico 2 W, MPU-6050 y 2 FSR—, armados para caminar. No se espera a la placa v2: la exploratoria sirve igual para afinar la detección de pasos, elegir features y evaluar Mahalanobis, y los baselines que se despliegan salen de la captura operativa (ADR-057, ADR-060).
+- **Hardware de las primeras capturas.** Las capturas con personas de la etapa 5 se harán probablemente con la **placa v2**, sin descartar los PCB actuales. Se define al llegar a esa etapa y no frena nada: con cualquiera de las dos, la exploratoria sirve para afinar la detección de pasos, elegir features y evaluar Mahalanobis, y los baselines que se despliegan salen de la captura operativa (ADR-057, ADR-060).
 - **Seguridad de banco.** En la mesa, lo más simple es alimentar cada Pico por su USB, con la celda desconectada. Si se usa la celda, quedan dos reglas: cargarla con corriente limitada, porque el módulo actual entrega 2,4 A y la celda admite 0,2C estándar y 0,5C máximo (`esquema_alimentacion.md` §7, ítem 1); y desconectarla antes de enchufar el USB del Pico, porque con la celda en VSYS el USB la carga a través de D1 sin control (§5, paso 7) y con el módulo en VBUS se unen dos fuentes de 5 V (§6).
 - **Herramientas en las dos computadoras:** Docker y la CLI de Supabase, el toolchain del Pico y Python.
 
@@ -118,6 +118,8 @@ Arranca apenas compila el firmware y corre en paralelo con las etapas 1 y 2. Las
 
 Salvo B7, se hacen con los PCB actuales tal como están (§1, criterio 5).
 
+**Estado (2026-12-28):** la lectura de los sensores a 100 Hz ya anda y se probó con una plantilla real (`src/firmware/README.md`). Las mediciones de B5 y B6 quedan para cuando la plantilla esté montada en la zapatilla (Juan) y mientras tanto no frenan nada: B5 hace falta para el gate térmico de la etapa 4 y B6, para el piloto.
+
 **Listo:** cada prueba dejó su resultado escrito en la CP o el ADR que informa.
 
 ### Etapa 4 — Captura de punta a punta en banco
@@ -138,8 +140,8 @@ Salvo B7, se hacen con los PCB actuales tal como están (§1, criterio 5).
 
 ### Etapa 5 — Piloto y capturas exploratorias
 
-- **Piloto** (captura corta, antes de la formal): fija `β` de Madgwick, que después no se puede cambiar sobre lo ya capturado (ADR-042); ajusta `F_on`/`F_off` (ADR-062); fija el umbral de pausa y mira la fracción de IC de baja confianza (ADR-064, punto 4); verifica que ningún FSR sature con la `R_fija` (ADR-058); mide la demora del beacon en la cintura (ADR-061, punto 3); y confirma el gate térmico (CP-25). Los valores que cambien se anotan en su ADR o SPEC, con el OK de Juan.
-- **Capturas exploratorias** según el protocolo (CP-33), con los PCB actuales (etapa 0).
+- **Piloto** (captura corta, antes de la formal y con la misma placa): fija `β` de Madgwick, que después no se puede cambiar sobre lo ya capturado (ADR-042); ajusta `F_on`/`F_off` (ADR-062); fija el umbral de pausa y mira la fracción de IC de baja confianza (ADR-064, punto 4); verifica que ningún FSR sature con la `R_fija` (ADR-058); mide la demora del beacon en la cintura (ADR-061, punto 3); y confirma el gate térmico (CP-25). Los valores que cambien se anotan en su ADR o SPEC, con el OK de Juan.
+- **Capturas exploratorias** según el protocolo (CP-33), con la placa que se haya definido (etapa 0).
 
 **Listo:** el dataset exploratorio está en la base remota y el storage, con la calidad de cada sesión a la vista (`device_status`, pérdidas por `seq`, registro de la sincronización).
 
@@ -191,12 +193,12 @@ Sigue la estrategia progresiva de la Vista 3 §7.1: se sube de escalón cuando e
 
 No es una etapa ni una compuerta: entra cuando esté, sin frenar lo que se venga haciendo con los PCB actuales.
 
-- **Firmware:** un archivo por versión en `boards/` y el driver del ICM-45686. La lógica y el formato de la muestra no cambian (`placa_v2.md` §6, ADR-065).
+- **Firmware:** un archivo por versión en `boards/` y el driver del ICM-45686, antes de la primera captura con ella. La lógica y el formato de la muestra no cambian (`placa_v2.md` §6, ADR-065).
 - **Pruebas:** se repite B5 con el ICM-45686 y se hace B7, el consumo. B1 vale igual para la simple, que también tiene 4 MB; la sofisticada tiene 16.
-- **Baseline:** cambiar de placa obliga a rehacerlo (ADR-058, ADR-066). Si la v2 ya está andando al empezar la etapa 7, conviene usarla en la captura operativa; si no, la etapa 7 se hace con los PCB actuales y la calibración se repite al cambiar. Las features del IMU se habrán elegido con el MPU-6050.
+- **Baseline:** cambiar de placa obliga a rehacerlo (ADR-058, ADR-066). Si la v2 ya está andando al empezar la etapa 7, conviene usarla en la captura operativa; si no, la etapa 7 se hace con los PCB actuales y la calibración se repite al cambiar. Si la exploratoria se hizo con los PCB actuales, las features del IMU se habrán elegido con el MPU-6050.
 - **4 FSR:** permiten prender el bloque E y la #18 (ADR-040), con otro `feature_set_version`. En la simple, #11 mide además la llave que comparten el 3º y el 4º.
 - **Uso:** la celda se carga aparte, con unos 213 mA, y para programar el interruptor va en ON (`placa_v2.md` §3.2 y §3.3), al revés que en los PCB actuales.
-- **Abierto:** la batería (CP-41), que no frena el pedido (`placa_v2.md` §9).
+- **Batería:** la LiPo 102050 de 1000 mAh del banco, en la carcasa, con un cable con ficha JST-PH soldado (CP-41, resuelta por Tobías; `placa_v2.md` §3.2).
 
 ## 5. Pruebas técnicas
 

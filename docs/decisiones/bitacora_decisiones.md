@@ -2307,7 +2307,7 @@ Dato relevado el 2026-10-17: el bootrom del RP2350 maneja **tablas de particione
 
 **Consecuencias.**
 - El driver del IMU pasa a ser el del ICM-45686 (lo escribe Juan). Las escalas de la muestra no cambian, porque son unidades físicas (ADR-065).
-- El checklist de `esquema_alimentacion.md` §7 queda resuelto por la placa, salvo el ítem 7 (la batería, CP-41). El prototipo de banco sigue para las capturas exploratorias (`plan_implementacion.md`).
+- El checklist de `esquema_alimentacion.md` §7 queda resuelto por la placa, salvo el ítem 7 (la batería, CP-41). El prototipo de banco sigue para las capturas exploratorias (`plan_implementacion.md`). *(Juan, 2026-12-27: lo más probable es que las capturas con personas ya se hagan con la placa v2, sin descartar el prototipo.)*
 - Cambiar de placa obliga a rehacer el baseline (ADR-058): conviene que la captura operativa ya use la placa nueva.
 - Si los 4 MB de la simple alcanzan para el OTA A/B lo dice la prueba B1 del plan.
 - **Batería (CP-41, resuelta el 2026-12-24):** la LiPo 102050 de 1000 mAh del banco, en las tres unidades, en la carcasa (no entra bajo el pie). La placa no cambia: R6 da su carga estándar (0,2C) y la celda trae su propia protección. Como viene con cables sueltos, se le suelda un cable con ficha JST-PH.
