@@ -4,7 +4,8 @@
 #
 # Y de la etapa 2: una base efímera recibe todas las migraciones desde cero, pasa la suite pgTAP y
 # da el mismo schema.sql que está commiteado (ADR-045, ADR-047); una sesión sintética pasa por el
-# host hasta esa base, y reenviar el mismo lote no duplica nada (ADR-046).
+# host hasta esa base, y reenviar el mismo lote no duplica nada (ADR-046); y el worker lee de ahí
+# otra, compara el crudo con el del generador y corre los notebooks (ADR-055, ADR-056).
 #
 # Las versiones son las mismas que en las computadoras de los autores: el SDK, el toolchain y
 # picotool salen del bloque de src/firmware/CMakeLists.txt; CMake y Ninja, de
@@ -163,5 +164,13 @@ jobs:
         env:
           MARCHA_EXIGIR_BASE: "1"
         run: uv run --project src/host pytest src/host/tests/test_base.py -v
+
+      - name: Entorno del worker (lockfile)
+        run: uv sync --locked --project src/worker
+
+      - name: El worker lee una sesión grabada por el host y corre los notebooks
+        env:
+          MARCHA_EXIGIR_BASE: "1"
+        run: uv run --project src/worker pytest src/worker/tests/test_base.py -v
 
       # Cuando exista el proyecto remoto (compuerta G1), acá va `db push` desde master (ADR-045, punto 4).

@@ -20,9 +20,48 @@ Worker de cómputo que entrena y reentrena los modelos de **clase E, H y W**. Lo
 - Todo modelo se **respalda en la base** (registry + artefacto): la DB manda.
 - Corre con `service_role`, que saltea la RLS por diseño y nunca va en un cliente (ADR-032, ADR-047).
 
+## Leer una sesión
+
+Con la base local levantada (`src/db/README.md`) y alguna sesión grabada (`src/host/README.md`):
+
+```python
+from worker.base import Base
+
+base = Base.conectar()
+base.sesiones()                      # las últimas, para elegir una
+sesion = base.sesion()               # la última que tenga crudo; o base.sesion("<id>")
+base.crudo(sesion, "insole_left")    # también "insole_right" y "waist"
+base.eventos(sesion)                 # los IC, MS y TO; también base.zancadas() y base.estado()
+```
+
+Devuelve tablas de pandas con los nombres de columna del esquema. El crudo viene en unidades físicas (g, °/s, grados; los FSR, en cuentas del ADC). El crudo, los eventos y el estado llevan la hora UTC de índice y `t_s`, los segundos desde el inicio de la sesión, sacados de `t_device` con la misma recta: por eso caen exactamente en el mismo eje (ADR-056).
+
+**Notebooks** (`notebooks/`). Son plantillas: corren enteras sobre la última sesión grabada, y para ver otra se cambia `SESION`. En VS Code hay que abrir la carpeta `src/worker` (desde la raíz del repo no encuentra su entorno) y elegir como kernel el Python de `.venv`.
+
+| Notebook | Qué muestra |
+|---|---|
+| `crudo_con_eventos` | Los FSR y el IMU de los tres equipos en una ventana de la sesión, con los eventos encima |
+| `canal_de_estado` | Batería, temperatura, pérdidas y sincronización de cada equipo, sus reinicios y sus silencios |
+| `muestras_perdidas` | Cuántas muestras faltan por `seq`, cuándo y en cortes de qué largo |
+
+**Qué conviene saber**
+- **Las salidas de un notebook son datos del paciente.** Hay que borrarlas antes de commitear («Clear All Outputs»). Si queda alguna, CI falla, pero para entonces ya está subida.
+- Usa la clave secreta, que abre los datos de todos los pacientes. Sin tocar nada toma la de la base local, de `src/db/.env.local`; para otra base, `SUPABASE_URL` y `SUPABASE_SECRET_KEY` en el entorno.
+- Lo que se perdió no se rellena: `crudo.huecos()` lista los cortes y `crudo.con_huecos()` deja filas vacías, para que un gráfico no una los extremos.
+- Si a la base le falta un tramo, el lector avisa y sigue con el resto. Si un archivo no coincide con su huella, falla.
+- Si aparece `ConnectError`, la base está apagada, como después de reiniciar la computadora: abrir Docker Desktop y correr `uv run src/db/scripts/db.py levantar`.
+
+## Cómo está armado
+
+| Archivo | Qué hace |
+|---|---|
+| `worker/base.py` | Sesiones, zancadas, eventos, canal de estado y crudo, desde Supabase |
+| `worker/crudo.py` | Junta los tramos Parquet, aplica las escalas que trae cada archivo y encuentra los huecos (ADR-055) |
+| `worker/graficos.py` | El estilo y las piezas que comparten los notebooks |
+
 ## Entorno
 
-Python 3.13 con **uv** y lockfile propio (`uv.lock`): numpy, scipy, pandas, **scikit-learn** y **pyarrow** (crudo en Parquet por tramos — ADR-055), más el paquete `contratos` (`src/firmware/shared/python`, editable). **TensorFlow/Keras** y **LiteRT** van en el grupo opcional `ml`: quedan anclados en el lockfile (hoy TensorFlow 2.22.0 y LiteRT 2.4.1, con ruedas para Python 3.13 en Windows y Linux) pero no se instalan hasta la etapa 9. **supabase-py** entra con la etapa 2.
+Python 3.13 con **uv** y lockfile propio (`uv.lock`): numpy, scipy, pandas, **scikit-learn**, **pyarrow** (crudo en Parquet por tramos — ADR-055), **supabase-py** y **matplotlib**, más el paquete `contratos` (`src/firmware/shared/python`, editable). **TensorFlow/Keras** y **LiteRT** van en el grupo opcional `ml`: quedan anclados en el lockfile (hoy TensorFlow 2.22.0 y LiteRT 2.4.1, con ruedas para Python 3.13 en Windows y Linux) pero no se instalan hasta la etapa 9.
 
 ```
 uv sync --project src/worker               # sin TensorFlow
@@ -30,4 +69,6 @@ uv sync --project src/worker --extra ml    # con TensorFlow y LiteRT
 uv run --project src/worker pytest src/worker
 ```
 
-> **Contratos definidos:** el formato de los artefactos es el sobre de ADR-053 (escritor en el worker, lector en C, test de paridad en CI) y el crudo se lee por tramos con la recta de hora de la sesión (ADR-055/056). **Pendiente:** el esqueleto del worker (la lectura del crudo es la etapa 2; las features en Python, la 6).
+Los tests de `tests/test_base.py` graban una sesión sintética con el host, la leen de la base local y corren los notebooks; al terminar la borran. Se saltean si la base no está levantada; con `MARCHA_EXIGIR_BASE=1`, como en CI, fallan en vez de saltearse.
+
+> **Contratos definidos:** el formato de los artefactos es el sobre de ADR-053 (escritor en el worker, lector en C, test de paridad en CI) y el crudo se lee por tramos con la recta de hora de la sesión (ADR-055/056). **Pendiente:** las features en Python (etapa 6 del plan), los modelos y el reentrenamiento.

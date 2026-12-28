@@ -20,7 +20,7 @@ import math
 import struct
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Iterable, Sequence
+from typing import Iterable, Mapping, Sequence
 
 import numpy as np
 
@@ -179,10 +179,15 @@ def sumar_fsr(lecturas: Iterable[int]) -> int:
     return min(sum(lecturas), 0xFFFF)
 
 
-def a_unidades_fisicas(arreglo: np.ndarray) -> dict[str, np.ndarray]:
-    """Columnas de un arreglo con DTYPE pasadas a unidades físicas, con -32768 como NaN."""
+def a_unidades_fisicas(
+    arreglo: np.ndarray, escalas: Mapping[str, tuple[float, str]] = ESCALAS
+) -> dict[str, np.ndarray]:
+    """Columnas de un arreglo con DTYPE pasadas a unidades físicas, con -32768 como NaN.
+
+    Un tramo de crudo trae sus propias escalas en el pie: para leerlo van ésas (ADR-055).
+    """
     salida: dict[str, np.ndarray] = {}
-    for columna, (escala, _) in ESCALAS.items():
+    for columna, (escala, _) in escalas.items():
         valores = arreglo[columna].astype(np.float64)
         if columna not in ("t_device",) and not columna.startswith("fsr"):
             valores[arreglo[columna] == SIN_DATO] = np.nan

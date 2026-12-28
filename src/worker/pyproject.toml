@@ -10,6 +10,8 @@ dependencies = [
     "pandas>=3.1",
     "pyarrow>=26",
     "scikit-learn>=1.9",
+    "supabase>=2.34",
+    "matplotlib>=3.11",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +25,9 @@ ml = [
 [dependency-groups]
 dev = [
     "pytest>=9",
+    # Los notebooks: VS Code los corre con ipykernel y los tests, con nbclient.
+    "ipykernel>=7.4",
+    "nbclient>=0.11",
 ]
 
 [tool.uv.sources]
@@ -41,3 +46,9 @@ module-root = ""
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # La propia supabase-py usa parámetros que postgrest y storage3 ya marcan como viejos.
+    "ignore:The '(timeout|verify)' parameter is deprecated:DeprecationWarning",
+    # En Windows, zmq (con el que hablan los notebooks) avisa que abre un hilo más.
+    "ignore:Proactor event loop does not implement:RuntimeWarning",
+]

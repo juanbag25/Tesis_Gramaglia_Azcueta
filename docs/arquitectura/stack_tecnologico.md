@@ -30,12 +30,13 @@
 
 | Componente | Librería / módulo | Propósito | Estado |
 |---|---|---|---|
-| Numérico | numpy, scipy, pandas | señales, features, datos | candidato |
+| Numérico | numpy, scipy, pandas | señales, features, datos | en uso (lectura, etapa 2 del plan) |
+| Notebooks y gráficos | **Jupyter** (`ipykernel`; se abren en VS Code) + **matplotlib** | mirar cada sesión: crudo con eventos, canal de estado, pérdidas (`src/worker/notebooks/`) | en uso (etapa 2 del plan) |
 | Clásicos | **scikit-learn** | Isolation Forest, ajuste Mahalanobis | candidato |
 | Deep learning | **TensorFlow/Keras** | autoencoders (denso/LSTM) | decidido (ADR-022) |
 | Cuantización | **conversor TFLite/LiteRT** (PTQ int8, representative dataset) | export int8 al micro; QAT como fallback | decidido (ADR-022) |
 | Catálogo (lectura) | `tomllib` (biblioteca estándar, Python ≥ 3.11) | leer `features.toml` | decidido (ADR-054) |
-| Crudo (lectura) | **pyarrow** | leer los tramos Parquet del crudo | decidido (ADR-055) |
+| Crudo (lectura) | **pyarrow** | leer los tramos Parquet del crudo | en uso (ADR-055) |
 | Orientación (paridad, condicional) | **`imufusion`** (Python) | **ya no hace falta para re-extraer features**: el crudo llega post-AHRS y el worker no re-procesa IMU (ADR-042) | no requerido (ADR-042) |
 
 ## Vista 4 — Backend y aplicación
@@ -44,11 +45,11 @@
 |---|---|---|---|
 | DB / plataforma | **Supabase** (Postgres 17 + Storage + Auth) | persistencia, storage de modelos, auth/RLS | decidido (ADR-006/007/044) |
 | Series particionadas | **`pg_partman`** + **`pg_cron`** (extensiones de Postgres en Supabase) | particiones mensuales creadas por adelantado; mantenimiento diario y cierre de particiones | decidido (ADR-044/047) |
-| Worker y host ↔ DB | **supabase-py** | worker: pull datos / push modelos; host: upsert de series, sesiones y blobs | en uso (host, etapa 2 del plan) |
+| Worker y host ↔ DB | **supabase-py** | worker: pull datos / push modelos; host: upsert de series, sesiones y blobs | en uso (etapa 2 del plan) |
 | Buffer local del host | **`sqlite3`** (biblioteca estándar) | cola en disco de lo que falta escribir en la base (Vista 4 §4) | en uso (etapa 2 del plan) |
 | App host (mínima) | **bleak** (Python) | central BLE, ingesta | decidido (ADR-033) |
 | Mensajes (host y worker) | **protobuf** (librería oficial de Python, código generado desde `mensajes.proto`) | leer y escribir los mensajes del equipo | decidido (ADR-050) |
-| Crudo (escritura) | **pyarrow** (Parquet + zstd) | el host escribe el crudo por tramos | decidido (ADR-055) |
+| Crudo (escritura) | **pyarrow** (Parquet + zstd) | el host escribe el crudo por tramos | en uso (ADR-055) |
 | UI de control (mínima) | **FastAPI** + página web servida por el mismo proceso de ingesta | elegir paciente (alta con tipo de sujeto), orquestar la sesión (provisioning, calibración con poses, verificación, check-in), cambiar el modo, ver estado, disparar OTA | decidido (ADR-033, ADR-043 rev) |
 | App móvil (máxima) | *(a definir)* | ingesta + puente + OTA | a definir |
 | Dashboard | *(a definir: React+Supabase / Streamlit / Plotly Dash)* | visualización clínica | a definir |

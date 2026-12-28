@@ -2,6 +2,15 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-28 — Etapa 2, bloque 3: la lectura en el worker (ADR-055, 056, 065)
+
+- **El worker lee lo que grabó el host:** `worker/base.py` trae las sesiones, las zancadas, los eventos y el canal de estado con `service_role`; `worker/crudo.py` junta los tramos, controla su huella, aplica las escalas que trae cada archivo y los ubica en UTC con la recta de la sesión. Contrastado con el generador sintético: muestras y eventos coinciden bit a bit.
+- **Tres notebooks plantilla** (`src/worker/notebooks/`): el crudo con los eventos encima, el canal de estado y las muestras perdidas. Con matplotlib y Jupyter, que se abre en VS Code.
+- **CI:** el trabajo `base` graba además una sesión con el host, la lee con el worker y corre los notebooks. Otro test falla si se commitea un notebook con salidas: con un paciente son datos de salud.
+- **CP-42 (nueva):** seis referencias de la base aceptan apuntar a una fila de otro paciente. No frena nada ahora; conviene cerrarla antes de usar esas columnas.
+- **La etapa 2 queda escrita y probada en la computadora, en Windows y en Linux.** Falta ver el trabajo `base` en verde en GitHub, con el próximo push: recién ahí lleva el ✅ en el plan.
+- **Docs:** `src/worker/README.md`, `stack_tecnologico.md`, Vista 4 §5, el plan (§5), `README.md`, `CLAUDE.md` y `memory.md`.
+
 ## 2026-12-27 — Etapa 3: la adquisición de los PCB actuales y su prueba de banco (ADR-014, 026, 058, 065)
 
 - **Los drivers de los sensores existen**, detrás de `boards/placa.h`: los FSR por ADC y DMA (1 kHz por sensor, suma de 10 lecturas) y el MPU-6050 por I²C y DMA, juntos en un tick de 100 Hz con un solo instante y un solo número de muestra. Corre en el core 1 y es la misma adquisición que va a usar la etapa 4. Si el IMU no contesta, la muestra sale con los FSR y sin IMU, y el driver lo busca de nuevo cada 0,1 s.

@@ -187,7 +187,7 @@ Aplicación **web de solo-lectura** sobre Supabase (con RLS), para el profesiona
 
 **Contenido previsto:** evolución temporal de los parámetros de marcha, frecuencia de anomalías, **WBA/PSV** y regresión de riesgo de caída (Jung), **Z-scores por paciente**, heatmaps de presión plantar, y comparación con escalas clínicas (Berg, Fugl-Meyer, Barthel).
 
-**Timing y tecnología:** **diferido a la máxima**; en la fase exploratoria alcanzan **notebooks** (mismo stack de análisis). La tecnología (**Streamlit/Dash** rápido vs **React + supabase-js** producto) **se decide entonces**.
+**Timing y tecnología:** **diferido a la máxima**; en la fase exploratoria alcanzan **notebooks** (mismo stack de análisis; las plantillas están en `src/worker/notebooks/`). La tecnología (**Streamlit/Dash** rápido vs **React + supabase-js** producto) **se decide entonces**.
 
 ---
 
