@@ -2,7 +2,7 @@
 
 Placa base para el **Pico 2 W** soldado plano (ADR-066). El diseño y sus decisiones están en `docs/arquitectura/placa_v2.md` §3 y §4: ese documento manda. Esta carpeta tiene el dibujo.
 
-> **Pendiente (CP-43): regenerar el PCB antes de pedir.** La revisión del 2026-12-27 encontró 57 de las 80 vías con el agujero dentro de un pad de soldadura (`placa_v2.md` §7.1). Los scripts de `generador/` ya están corregidos (2026-12-29), pero **`placa_v2_simple.kicad_pcb` y `fabricacion/` todavía son los del 2026-12-18: no se pide con ellos.** Los pasos están en *Cómo se regenera*.
+> **Regenerado con KiCad 10 el 2026-12-29 (CP-43).** La revisión del 2026-12-27 encontró 57 de las 80 vías con el agujero dentro de un pad de soldadura (`placa_v2.md` §7.1). Con los generadores corregidos, `placa_v2_simple.kicad_pcb` y `fabricacion/` se rehicieron: 343 pistas y 82 vías, DRC con 0 violaciones, nada sin conectar y la paridad en 0, con la regla de las vías incluida.
 
 | Archivo | Qué es |
 |---|---|
@@ -28,7 +28,7 @@ Placa base para el **Pico 2 W** soldado plano (ADR-066). El diseño y sus decisi
 Con el Python de KiCad (`C:\Program Files\KiCad\10.0\bin\python.exe -B`), desde esta carpeta. Para rehacer sólo el PCB no hace falta volver a correr `gen_lib.py`, `gen_pro.py` ni `gen_sch.py`: el esquemático no cambió.
 
 1. El netlist: `kicad-cli sch export netlist -o %TEMP%\placa_v2_simple.net placa_v2_simple.kicad_sch`.
-2. `generador/gen_pcb.py`. Tiene que terminar con las líneas `masa por pista: U2.6`, `masa unida por pista: R6.2` y `pistas 338 · vías 82`, sin ninguna que diga `FALLA`.
+2. `generador/gen_pcb.py`. Tiene que terminar con las líneas `masa por pista: U2.6`, `masa unida por pista: R6.2` y `pistas 343 · vías 82`, sin ninguna que diga `FALLA`. (La imitación de `pcbnew` daba 338: no modelaba los pads de pasta sola del Pico, que desde el 2026-12-29 también apartan las vías.)
 3. `generador/check.py` (DRC): 0 violaciones, nada sin conectar y la paridad en 0.
 4. `generador/fab.py` (salidas para JLCPCB) y `../fab_pcbway_nextpcb.py` (las de PCBWay y NextPCB).
 

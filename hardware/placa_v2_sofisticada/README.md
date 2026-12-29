@@ -2,7 +2,7 @@
 
 Todo en una placa: **RP2350B + radio RM2 + 16 MB** (ADR-066). El diseño y sus decisiones están en `docs/arquitectura/placa_v2.md` §3 y §5: ese documento manda. Esta carpeta tiene el dibujo.
 
-> **Pendiente (CP-43): regenerar el PCB antes de pedir.** La revisión del 2026-12-27 encontró 121 de las 184 vías con el agujero dentro de un pad de soldadura, una pista y una vía debajo del IMU, y que arriba faltaban los rótulos del motor y del interruptor (`placa_v2.md` §7.1). Los scripts de `generador/` ya están corregidos (2026-12-29), pero **`placa_v2_sofisticada.kicad_pcb` y `fabricacion/` todavía son los del 2026-12-22: no se pide con ellos.** Los pasos están en *Cómo se regenera*.
+> **Regenerado con KiCad 10 el 2026-12-29 (CP-43).** La revisión del 2026-12-27 encontró 121 de las 184 vías con el agujero dentro de un pad de soldadura, una pista y una vía debajo del IMU, y que arriba faltaban los rótulos del motor y del interruptor (`placa_v2.md` §7.1). Con los generadores corregidos, `placa_v2_sofisticada.kicad_pcb` y `fabricacion/` se rehicieron: 664 pistas y 180 vías, DRC con 0 violaciones, nada sin conectar y la paridad en 0, con la regla de las vías incluida.
 
 | Archivo | Qué es |
 |---|---|

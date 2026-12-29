@@ -2,6 +2,15 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-29 — PCB de la placa v2 regenerados con KiCad (CP-43 resuelta)
+
+- **Se corrieron los generadores corregidos con KiCad 10** en la computadora de Tobías: netlist → `gen_pcb.py` → `check.py` → `fab.py` → `fab_pcbway_nextpcb.py`, para las dos placas.
+- **Sofisticada:** 664 pistas y 180 vías, lo que había anticipado la imitación de `pcbnew`. DRC con 0 violaciones, nada sin conectar y la paridad en 0.
+- **Simple:** el DRC de KiCad encontró 15 violaciones de la regla nueva de las vías: 11 vías a menos de 0,2 mm de los pads de pasta sola del Pico (la pasta agrandada de sus bordes, sin cobre). La imitación no modelaba esos pads. **`gen_pcb.py` ahora los cuenta como pads para apartar las vías**; la placa quedó con 343 pistas y 82 vías y el DRC en 0.
+- **Control aparte, antes de pedir:** ninguna vía dentro de un pad ni a menos de 0,2 mm; ninguna vía ni pista arriba bajo el IMU; la BOM y el CPL de JLCPCB y los de PCBWay coinciden con las huellas del PCB (referencias, posiciones y rotaciones); los Gerber traen todas las capas (2 y 4 de cobre) y la fecha de la corrida; los pads TP1, TP2, TP3 y TP6 del Pico llevan pasta. **La BOM y el CPL no cambiaron:** sólo las pistas y las vías, así que lo que cambia para el pedido son los Gerber.
+- **Guía del pedido en PCBWay:** `hardware/pedido_pcbway.md`, campo por campo para las dos placas, con las notas al pedido en inglés.
+- Actualizados los `README.md` de las dos placas, `placa_v2.md` (estado, verificación y §7.1), `cuestiones_pendientes.md` (CP-43 a Resueltas), `CLAUDE.md` (15 abiertas y 29 resueltas), `README.md` y `memory.md`.
+
 ## 2026-12-29 — Revisión de los PCB de la placa v2: las vías salen de los pads (CP-43, CP-44)
 
 - **Qué se encontró** (revisión del 2026-12-27 de los dos PCB contra `placa_v2.md`, los datasheets y las reglas de JLCPCB): las conexiones y las huellas están bien, pero el ruteador ponía las vías **dentro** de los pads de soldadura (57 de 80 en la simple, 121 de 184 en la sofisticada), y al soldar en horno el estaño se escurre por el agujero. Además: una pista (y en la sofisticada una vía) debajo del IMU; en la sofisticada faltaban arriba los rótulos del motor y del interruptor; y en la simple había relleno de masa debajo de pads del Pico que `placa_v2.md` pide sin cobre.

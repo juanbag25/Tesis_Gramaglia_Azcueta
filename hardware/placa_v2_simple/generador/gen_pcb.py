@@ -240,6 +240,10 @@ def setup_router(board):
                 continue
             lay = pad_layers(pad)
             if not lay:
+                if pad.IsOnLayer(pcbnew.F_Paste):
+                    # Pad de pasta sola (la pasta agrandada de los bordes del Pico): sin cobre, pero la regla de las
+                    # vías del DRC lo cuenta como pad SMD, así que las vías también se quedan a sep_via_pad de él.
+                    R.add_pad(*pad_rect(pad))
                 continue
             rect = pad_rect(pad)
             R.add_rect(pad.GetNetname() or None, lay, *rect)

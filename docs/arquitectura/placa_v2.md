@@ -6,7 +6,7 @@
 >
 > Las dos usan los mismos conectores, cables, batería e interruptor, y corren el mismo firmware con un archivo de placa distinto.
 >
-> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0); **hay que regenerarlos antes de pedir** (revisión del 2026-12-27: §7.1, CP-43). La batería es la LiPo 102050 de 1000 mAh del banco (CP-41, resuelta el 2026-12-24). `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
+> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0); **se regeneraron con KiCad el 2026-12-29**, después de la revisión del 2026-12-27 (§7.1, CP-43). La batería es la LiPo 102050 de 1000 mAh del banco (CP-41, resuelta el 2026-12-24). `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
 >
 > **Fuente única.** Este documento manda sobre la página interactiva (https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N, con esquemáticos por bloques, planos y listas para tildar; es privada, y para que la abra otro hay que compartirla desde su menú Share). Si algo cambia, se corrige primero acá. Reemplaza el diseño de `placa_v2_propuesta.md` (2026-11-27), que queda como historia.
 
@@ -146,7 +146,7 @@ Está en `hardware/placa_v2_simple/` (KiCad 10), con las salidas para JLCPCB en 
 | Pistas | 0,2 mm las señales, 0,25 mm AGND y 0,4 mm la potencia; vías de 0,6/0,3 mm | Los pads del IMU y del USB-C van cada 0,5 mm. |
 | IMU | Arriba, sin cobre entre sus filas de pads; abajo, bajo su cuerpo, sólo el relleno de masa; ninguna vía debajo (áreas de regla) | §7.1. |
 | Serigrafía | El nombre de cada conector, «+» en J7 y J2, BOOT, RUN y LADO, con letras de 1 mm de alto; atrás, el título y la guía de conectores | §3.1 y §7.1. |
-| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-18). **Ese control es del dibujo del 2026-12-18: falta repetirlo con el PCB regenerado (§7.1, CP-43).** BOM de 23 líneas y CPL de 39 piezas | Las pistas las trazó un ruteador automático (`hardware/placa_v2_simple/generador/`). |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-18). **Repetido con el PCB regenerado el 2026-12-29 (§7.1, CP-43): DRC en 0, con la regla de las vías; 343 pistas y 82 vías.** BOM de 23 líneas y CPL de 39 piezas | Las pistas las trazó un ruteador automático (`hardware/placa_v2_simple/generador/`). |
 
 ### 4.1 Pines del Pico 2 W
 
@@ -270,7 +270,7 @@ Está en `hardware/placa_v2_sofisticada/` (KiCad 10), con las salidas para JLCPC
 | Pistas | 0,15 mm las señales, 0,3–0,4 mm la potencia; vías de 0,45/0,2 mm (las del núcleo, 0,6/0,25 como en el diseño mínimo). Separación de 0,15 mm, salvo 0,12 mm dentro del bloque copiado (VREG_LX, 1V1 y 3V3), con una regla propia del DRC | Pines del QFN cada 0,4 mm; JLCPCB fabrica 4 capas con 0,09 mm. |
 | IMU | Arriba, sin cobre entre sus filas de pads ni vías bajo su cuerpo (áreas de regla); debajo quedan los planos. Sus pads de masa y de 3,3 V van por una pista a su capacitor o a su resistencia, que es quien baja al plano | §7.1. |
 | Serigrafía | El nombre de cada conector (los cuatro FSR, MOTOR y ON/OFF), «+» en J7 y J2, IO, CK, GND, RUN, BOOT y LADO, con letras de 1 mm de alto; atrás, el título y la guía de conectores | §3.1 y §7.1. |
-| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-22). **Ese control es del dibujo del 2026-12-22: falta repetirlo con el PCB regenerado (§7.1, CP-43).** BOM de 38 líneas (el RM2, por su número de fabricante) y CPL de 84 piezas | Las pistas las trazó el ruteador automático del generador. |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-22). **Repetido con el PCB regenerado el 2026-12-29 (§7.1, CP-43): DRC en 0, con la regla de las vías; 664 pistas y 180 vías.** BOM de 38 líneas (el RM2, por su número de fabricante) y CPL de 84 piezas | Las pistas las trazó el ruteador automático del generador. |
 
 ### 5.1 Pines del RP2350B
 
@@ -444,7 +444,7 @@ Se revisaron las dos versiones contra los datasheets del Pico 2 W, el RM2, el IC
 
 ### 7.1 Revisión de los PCB dibujados (2026-12-27)
 
-Se revisaron los dos PCB contra este documento, los datasheets del Pico 2 W, el RM2 y el ICM-45686, la guía *Hardware design with RP2350* y las reglas de JLCPCB. Las conexiones y las huellas están bien: cada PCB coincide con su esquemático y con este documento pin por pin (168 pines en la simple y 325 en la sofisticada). Lo que hubo que corregir está en el dibujo, y se corrigió en los generadores (`hardware/<placa>/generador/`) el 2026-12-29. **Falta regenerar los dos PCB con KiCad y repetir el DRC (CP-43): hasta entonces no se pide con los archivos de `fabricacion/`.**
+Se revisaron los dos PCB contra este documento, los datasheets del Pico 2 W, el RM2 y el ICM-45686, la guía *Hardware design with RP2350* y las reglas de JLCPCB. Las conexiones y las huellas están bien: cada PCB coincide con su esquemático y con este documento pin por pin (168 pines en la simple y 325 en la sofisticada). Lo que hubo que corregir está en el dibujo, y se corrigió en los generadores (`hardware/<placa>/generador/`) el 2026-12-29. **Los dos PCB se regeneraron con KiCad 10 el 2026-12-29 (CP-43, resuelta): DRC con 0 violaciones, nada sin conectar y la paridad en 0.** En la simple, la corrida con KiCad encontró 11 vías a menos de 0,2 mm de los pads de pasta sola del Pico (la pasta agrandada de sus bordes, sin cobre), que la imitación de `pcbnew` no modelaba; `gen_pcb.py` ahora también aparta las vías de esos pads, y la placa quedó con 343 pistas y 82 vías.
 
 | Tema | Qué se encontró | Qué cambió |
 |---|---|---|
