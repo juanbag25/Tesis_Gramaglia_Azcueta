@@ -47,6 +47,8 @@ PLACE = {
 WIDTH = {"/VBUS_USB": 0.4, "/VBUS_PICO": 0.4, "/VSYS": 0.4, "/VBAT": 0.4, "/BAT+": 0.4, "/MOT_N": 0.4,
          "/AGND": 0.25}
 W_SEÑAL = 0.2      # señales y 3V3: los pads del IMU y del USB-C van cada 0,5 mm
+SEP_VIA_PAD = 0.2  # del cobre de una vía al de un pad: las vías van al lado de los pads, nunca adentro
+SEP_VIAS = 0.85    # entre centros de dos vías de masa (0,5 mm entre agujeros de 0,3 mm, con margen de grilla)
 ORDER = ["/USB_DP", "/USB_DM", "/CC1", "/CC2", "/VBUS_USB", "/VBUS_PICO", "/VSYS", "/VBAT", "/BAT+",
          "/STAT", "/LED1_A", "/PROG", "/MOT_B", "/MOT_N", "/MOT_PWM", "/LADO", "/RUN",
          "/I2C_SCL", "/I2C_SDA", "/IMU_INT", "/FSR_MUX", "/FSR_PUNTA", "/FSR_TALON", "/FSR_MED", "/FSR_LAT", "/AGND",
@@ -97,6 +99,58 @@ def fp_load(lib_id):
 def outline_pts():
     x0, y0, x1, y1 = SLOT
     return [(0, 0), (W, 0), (W, H), (0, H), (0, y1), (x1, y1), (x1, y0), (0, y0)]
+
+
+def caja(ref, x0, y0, x1, y1):
+    """Rectángulo en coordenadas de la huella 'ref' (sin girar) -> rectángulo en la placa (giros de 90°)."""
+    x, y, rot = PLACE[ref]
+    c, s = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[rot % 360]
+    xs = [px * c + py * s for px, py in ((x0, y0), (x1, y1))]
+    ys = [-px * s + py * c for px, py in ((x0, y0), (x1, y1))]
+    return (x + min(xs), y + min(ys), x + max(xs), y + max(ys))
+
+
+def pico(x0, y0, x1, y1):
+    """Rectángulo en las coordenadas de la figura 5 del datasheet del Pico 2 W (origen abajo a la izquierda, USB
+    arriba) -> rectángulo en la placa. La huella tiene el origen en el centro: (10,5; 25,5) del datasheet."""
+    return caja("M1", x0 - 10.5, 25.5 - y0, x1 - 10.5, 25.5 - y1)
+
+
+# Zonas sin cobre: (nombre, capa, pistas, vías, relleno, rectángulo); True = prohibido. El ruteador las esquiva y en la
+# placa quedan como áreas de regla, así el relleno y el DRC de KiCad también las respetan.
+SIN_COBRE = [
+    # IMU (cuerpo de 3 x 2,5 mm): nada de cobre arriba entre sus filas de pads, y abajo sólo el relleno de masa
+    ("IMU: sin cobre debajo", "F", True, True, True, caja("U2", -0.875, -0.625, 0.875, 0.625)),
+    ("IMU: sin pistas debajo", "B", True, True, False, caja("U2", -1.5, -1.25, 1.5, 1.25)),
+    # Pads del Pico que quedan a la vista por abajo y no se usan (datasheet §2.2): TP4, TP5 y los tres de SWD,
+    # con 0,25 mm de margen
+    ("Pico TP4 y TP5: sin cobre debajo", "F", True, True, True, pico(7.0, 38.0, 9.0, 42.5)),
+    ("Pico SWD: sin cobre debajo", "F", True, True, True, pico(10.05, 18.76, 17.2, 20.84)),
+]
+
+
+def zonas_sin_cobre(board):
+    """Áreas de regla de SIN_COBRE. Va antes de rutear: si el nombre de un método cambió en esta versión de KiCad,
+    que falle acá y no después de varios minutos de ruteo."""
+    for (nombre, capa, pistas, vias, relleno, (x0, y0, x1, y1)) in SIN_COBRE:
+        z = pcbnew.ZONE(board)
+        z.SetIsRuleArea(True)
+        z.SetLayer(pcbnew.F_Cu if capa == "F" else pcbnew.B_Cu)
+        z.SetDoNotAllowTracks(pistas)
+        z.SetDoNotAllowVias(vias)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowFootprints(False)
+        sin_relleno = getattr(z, "SetDoNotAllowZoneFills", None) or getattr(z, "SetDoNotAllowCopperPour", None)
+        if sin_relleno is None:
+            raise SystemExit("este KiCad no tiene SetDoNotAllowZoneFills ni SetDoNotAllowCopperPour (áreas de regla)")
+        sin_relleno(relleno)
+        if hasattr(z, "SetZoneName"):
+            z.SetZoneName(nombre)
+        ol = z.Outline()
+        ol.NewOutline()
+        for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            ol.Append(mm(x + OX), mm(y + OY))
+        board.Add(z)
 
 
 def build():
@@ -150,6 +204,11 @@ def pad_layers(pad):
     return [0] if pad.IsOnLayer(pcbnew.F_Cu) else []
 
 
+def pad_rect(pad):
+    bb = pad.GetBoundingBox()
+    return (L(bb.GetX()) - OX, L(bb.GetY()) - OY, L(bb.GetRight()) - OX, L(bb.GetBottom()) - OY)
+
+
 def pad_cells(R, pad, w=0.25):
     """Celdas donde una pista de ancho w puede terminar quedando entera dentro del pad."""
     bb = pad.GetBoundingBox()
@@ -169,6 +228,7 @@ def pad_cells(R, pad, w=0.25):
 
 def setup_router(board):
     R = Router(W, H)
+    R.sep_via_pad = SEP_VIA_PAD
     R.set_board(outline_pts())
     R.add_keepout_rect(0, 0, 0.5, 33.0)
     R.layer_off(1)                 # zona de la antena más allá del Pico (regla de su huella)
@@ -181,9 +241,14 @@ def setup_router(board):
             lay = pad_layers(pad)
             if not lay:
                 continue
-            bb = pad.GetBoundingBox()
-            R.add_rect(pad.GetNetname() or None, lay, L(bb.GetX()) - OX, L(bb.GetY()) - OY, L(bb.GetRight()) - OX,
-                       L(bb.GetBottom()) - OY)
+            rect = pad_rect(pad)
+            R.add_rect(pad.GetNetname() or None, lay, *rect)
+            R.add_pad(*rect)              # ninguna vía encima ni pegada a un pad
+    for (_nombre, capa, sin_pistas, sin_vias, _relleno, rect) in SIN_COBRE:
+        if sin_pistas:
+            R.add_rect(None, [0 if capa == "F" else 2], *rect)      # como cobre ajeno: pistas y vías lo esquivan
+        elif sin_vias:
+            R.add_pad(*rect)                                        # como un pad: las vías se quedan afuera
     return R
 
 
@@ -244,8 +309,11 @@ def gnd_primero(R, board, log, w=0.25):
 
 
 def gnd_vias(R, board, log):
+    """Cada pad SMD de masa, con una pista corta a una vía que une los dos rellenos. La vía va al lado del pad.
+    Se corre antes de rutear las señales: después no queda lugar al lado de los pads encerrados."""
     sin_via, con_via = [], []
-    masks = R.prepare("/GND", 0.3, 0.6)
+    blocked, via_ok = R.prepare("/GND", 0.3, 0.6)
+    masks = (blocked, via_ok)        # via_ok se va achicando: dos vías de masa no quedan con los agujeros pegados
     for ref, pad in pads_of(board, "/GND"):
         if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
             continue
@@ -260,9 +328,11 @@ def gnd_vias(R, board, log):
         x, y = R.xy(i, j)
         R.add_via("/GND", x, y, 0.6)
         R.out_vias.append(("/GND", x, y, 0.6))
+        R.apartar(via_ok, x, y, SEP_VIAS)
     # Los que quedaron encerrados (entre pads a 0,5 mm), con una pista al pad de masa más cercano.
     for ref, pad in sin_via:
         m2 = R.prepare("/GND", 0.25, 0.6)
+        m2 = (m2[0], m2[1] & via_ok)
         src = [(0, i, j) for (i, j) in pad_cells(R, pad, 0.25)]
         # destino: un pad de masa que ya tiene su vía (los proxies de KiCad no sirven para comparar con "is")
         otros = [(0, i, j) for r2, p2 in con_via for (i, j) in pad_cells(R, p2, 0.25)]
@@ -273,6 +343,49 @@ def gnd_vias(R, board, log):
         R.commit("/GND", path, 0.25, 0.6)
         con_via.append((ref, pad))
         log.append(f"masa por pista: {ref}.{pad.GetNumber()}")
+
+
+def unir_masa(R, board, log, w=0.25):
+    """Último paso del ruteo: que ningún pad de masa dependa de un relleno que no le llega.
+
+    Las dos capas llevan relleno de masa, pero las pistas lo cortan en islas, y una vía de masa que cae en una isla
+    no une nada. Acá se mira qué pads de masa quedan unidos entre sí por pistas, vías o relleno (Router.alcanzable) y,
+    si alguno queda aparte de la masa principal, se lo une con una pista."""
+    pads = pads_of(board, "/GND")
+    celdas = [[(l, i, j) for (i, j) in pad_cells(R, pad, 0.2) for l in pad_layers(pad)] for _, pad in pads]
+    anillos = [pad_rect(pad) for _, pad in pads if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
+    propio = R.owner == R.nid("/GND")
+    blocked, via_ok = R.prepare("/GND", w, 0.6)
+    for (n, x, y, d) in R.out_vias:
+        if n == "/GND":
+            R.apartar(via_ok, x, y, SEP_VIAS)
+    sin_unir = set()
+    while True:
+        grupos, quedan = [], list(range(len(pads)))
+        while quedan:
+            m = R.alcanzable("/GND", celdas[quedan[0]], w, anillos)
+            juntos = [k for k in quedan if any(m[c] for c in ((l, j, i) for (l, i, j) in celdas[k]))]
+            grupos.append((juntos, m))
+            quedan = [k for k in quedan if k not in juntos]
+        grupos.sort(key=lambda g: -len(g[0]))
+        aparte = [g for g in grupos[1:] if g[0][0] not in sin_unir]
+        if not aparte:
+            break
+        (juntos, m), principal = aparte[0], grupos[0][1]
+        nombre = ", ".join(pads[k][0] + "." + pads[k][1].GetNumber() for k in juntos)
+        src = [(int(l), int(i), int(j)) for l, j, i in zip(*(m & propio).nonzero())]
+        dst = [(int(l), int(i), int(j)) for l, j, i in zip(*(principal & propio).nonzero())]
+        path = R.route("/GND", src, dst, w=w, allow_layers=(0, 2), max_exp=1_500_000, masks=(blocked, via_ok))
+        if not path:
+            log.append(f"FALLA masa: {nombre} queda aparte de la masa principal")
+            sin_unir.add(juntos[0])
+            continue
+        _, vias = R.commit("/GND", path, w, 0.6)
+        for (x, y) in vias:
+            R.apartar(via_ok, x, y, SEP_VIAS)
+        propio = R.owner == R.nid("/GND")
+        log.append(f"masa unida por pista: {nombre}")
+    print(f"  masa: {len(pads)} pads unidos" + (f", {len(sin_unir)} grupos aparte" if sin_unir else ""), flush=True)
 
 
 def to_board(board, nets, R):
@@ -312,12 +425,12 @@ def zones(board, nets):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
-TEXTOS = [         # (texto, x, y, ángulo, alto) en la serigrafía de arriba
-    ("MOTOR", 3.85, 28.2, 0, 0.8), ("+", 6.95, 30.0, 0, 0.8),
-    ("PUNTA", 3.6, 34.95, 0, 0.8), ("TALÓN", 10.3, 34.95, 0, 0.8), ("MEDIAL", 17.0, 34.95, 0, 0.8),
-    ("LATERAL", 23.7, 34.95, 0, 0.8), ("ON/OFF", 30.0, 34.95, 0, 0.8),
-    ("BAT", 42.0, 32.85, 0, 0.8), ("+", 36.7, 33.2, 0, 0.8),
-    ("BOOT", 32.4, 33.25, 0, 0.8), ("RUN", 24.0, 27.0, 0, 0.8), ("LADO", 7.4, 26.6, 0, 0.8),
+TEXTOS = [         # (texto, x, y, ángulo, alto) en la serigrafía de arriba; 1 mm de alto, el mínimo que pide JLCPCB
+    ("MOTOR", 4.25, 28.2, 0, 1.0), ("+", 6.65, 29.7, 0, 1.0),
+    ("PUNTA", 3.6, 34.95, 0, 1.0), ("TALÓN", 10.3, 34.95, 0, 1.0), ("MEDIAL", 17.0, 34.95, 0, 1.0),
+    ("LATERAL", 23.7, 34.95, 0, 1.0), ("ON/OFF", 30.0, 35.05, 0, 1.0),
+    ("BAT", 42.0, 32.85, 0, 1.0), ("+", 36.4, 33.0, 0, 1.0),
+    ("BOOT", 31.2, 33.4, 0, 1.0), ("RUN", 24.0, 27.0, 0, 1.0), ("LADO", 7.4, 26.6, 0, 1.0),
 ]
 TEXTOS_ABAJO = [   # serigrafía del dorso (sin piezas): título y referencia rápida de conectores
     ("PLACA V2 · SIMPLE · A · 2026-12", 27.0, 6.5, 0, 1.2),
@@ -423,6 +536,7 @@ def dump_json(board, R):
 def main(route=True, from_json=False):
     t0 = time.time()
     board, nets = build()
+    zonas_sin_cobre(board)
     R = setup_router(board)
     log = []
     if from_json:
@@ -434,9 +548,10 @@ def main(route=True, from_json=False):
                 R.out_vias.append((t["net"], t["x"], t["y"], t["d"]))
     elif route:
         gnd_primero(R, board, log)
+        gnd_vias(R, board, log)
         for n in ORDER:
             route_net(R, board, n, log)
-        gnd_vias(R, board, log)
+        unir_masa(R, board, log)
         dump_json(board, R)
     if route or from_json:
         to_board(board, nets, R)

@@ -19,6 +19,9 @@ class Router:
         self.inside = np.zeros((self.ny, self.nx), dtype=bool)
         self.hard = np.zeros((self.ny, self.nx), dtype=bool)               # agujeros/zonas prohibidas (todas las capas)
         self.holes = []                                                    # (x, y, r) agujeros sin cobre
+        self.pads = np.zeros((self.ny, self.nx), dtype=bool)               # cobre de los pads, de cualquier red
+        self.sep_via_pad = 0.2     # del cobre de una vía al de un pad: la vía va al lado, nunca adentro ni pegada
+        self._pads_r = {}          # (si no, al soldar, el estaño del pad se escurre por el agujero)
         self.nets = {}
         self.out_segs, self.out_vias = [], []
         # Costo por dirección en cada capa (horizontal, vertical, diagonal) y penalidad por giro:
@@ -131,6 +134,26 @@ class Router:
             sub = self.owner[l][sl]
             sub[d2 <= r * r + 1e-9] = n
 
+    def add_pad(self, x0, y0, x1, y1):
+        """Rectángulo de un pad, de la red que sea: las vías se quedan a sep_via_pad de su cobre."""
+        self.pads[self._rect_mask(x0, y0, x1, y1)] = True
+        self._pads_r = {}
+
+    def _pads_mask(self, r):
+        key = round(r, 4)
+        if key not in self._pads_r:
+            self._pads_r[key] = self._dilate(self.pads, r)
+        return self._pads_r[key]
+
+    def apartar(self, via_ok, x, y, r):
+        """Saca de via_ok el disco de radio r alrededor de (x, y): ahí no va otra vía (agujero contra agujero)."""
+        i0, j0 = self.ij(x, y)
+        k = int(r / self.s) + 1
+        for dj in range(-k, k + 1):
+            for di in range(-k, k + 1):
+                if (di * self.s) ** 2 + (dj * self.s) ** 2 <= r * r and 0 <= j0 + dj < self.ny and 0 <= i0 + di < self.nx:
+                    via_ok[j0 + dj, i0 + di] = False
+
     def add_via(self, net, x, y, d):
         for l in range(NL):
             self.add_seg(net, l, x, y, x, y, d)
@@ -143,6 +166,11 @@ class Router:
         if key not in self._static:
             ys, xs = np.mgrid[0:self.ny, 0:self.nx]
             m = self._dilate(~self.inside, self.ecl - self.hcl + r) | self._dilate(self.hard, r - self.hcl)
+            # La grilla empieza en el borde de la placa: a la izquierda y arriba no hay celdas "de afuera" que
+            # agrandar, así que esa franja se marca aparte (si no, ahí no se respetaba la distancia al borde).
+            k = int(math.floor((self.ecl - self.hcl + r) / self.s + 1e-9)) + 1
+            m[:k, :] = True
+            m[:, :k] = True
             for (hx, hy, hr) in self.holes:
                 rr = hr + r
                 m |= ((xs * self.s - hx) ** 2 + (ys * self.s - hy) ** 2) <= rr * rr
@@ -160,6 +188,7 @@ class Router:
             blocked[l] = True if l in getattr(self, 'off', set()) else (self._dilate(foreign[l], r) | hard)
         rv = self.cl + via_d / 2 + 0.02 + self.margen
         via_bad = self._dilate(foreign[[l for l in range(NL) if l not in getattr(self, 'off', set())]].any(axis=0), rv) | self._static_mask(self.hcl + via_d / 2 + 0.02)
+        via_bad |= self._pads_mask(via_d / 2 + self.sep_via_pad)      # ni adentro ni pegada a un pad, aunque sea de su red
         return blocked, ~via_bad
 
     # ---------- búsqueda ----------

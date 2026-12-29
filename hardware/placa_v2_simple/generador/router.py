@@ -19,6 +19,9 @@ class Router:
         self.inside = np.zeros((self.ny, self.nx), dtype=bool)
         self.hard = np.zeros((self.ny, self.nx), dtype=bool)               # agujeros/zonas prohibidas (todas las capas)
         self.holes = []                                                    # (x, y, r) agujeros sin cobre
+        self.pads = np.zeros((self.ny, self.nx), dtype=bool)               # cobre de los pads, de cualquier red
+        self.sep_via_pad = 0.2     # del cobre de una vía al de un pad: la vía va al lado, nunca adentro ni pegada
+        self._pads_r = {}          # (si no, al soldar, el estaño del pad se escurre por el agujero)
         self.nets = {}
         self.out_segs, self.out_vias = [], []
         # Costo por dirección en cada capa (horizontal, vertical, diagonal) y penalidad por giro:
@@ -108,6 +111,26 @@ class Router:
             sub = self.owner[l][sl]
             sub[d2 <= r * r + 1e-9] = n
 
+    def add_pad(self, x0, y0, x1, y1):
+        """Rectángulo de un pad, de la red que sea: las vías se quedan a sep_via_pad de su cobre."""
+        self.pads[self._rect_mask(x0, y0, x1, y1)] = True
+        self._pads_r = {}
+
+    def _pads_mask(self, r):
+        key = round(r, 4)
+        if key not in self._pads_r:
+            self._pads_r[key] = self._dilate(self.pads, r)
+        return self._pads_r[key]
+
+    def apartar(self, via_ok, x, y, r):
+        """Saca de via_ok el disco de radio r alrededor de (x, y): ahí no va otra vía (agujero contra agujero)."""
+        i0, j0 = self.ij(x, y)
+        k = int(r / self.s) + 1
+        for dj in range(-k, k + 1):
+            for di in range(-k, k + 1):
+                if (di * self.s) ** 2 + (dj * self.s) ** 2 <= r * r and 0 <= j0 + dj < self.ny and 0 <= i0 + di < self.nx:
+                    via_ok[j0 + dj, i0 + di] = False
+
     def add_via(self, net, x, y, d):
         for l in range(NL):
             self.add_seg(net, l, x, y, x, y, d)
@@ -120,6 +143,11 @@ class Router:
         if key not in self._static:
             ys, xs = np.mgrid[0:self.ny, 0:self.nx]
             m = self._dilate(~self.inside, self.ecl - self.hcl + r) | self._dilate(self.hard, r - self.hcl)
+            # La grilla empieza en el borde de la placa: a la izquierda y arriba no hay celdas "de afuera" que
+            # agrandar, así que esa franja se marca aparte (si no, ahí no se respetaba la distancia al borde).
+            k = int(math.floor((self.ecl - self.hcl + r) / self.s + 1e-9)) + 1
+            m[:k, :] = True
+            m[:, :k] = True
             for (hx, hy, hr) in self.holes:
                 rr = hr + r
                 m |= ((xs * self.s - hx) ** 2 + (ys * self.s - hy) ** 2) <= rr * rr
@@ -137,7 +165,50 @@ class Router:
             blocked[l] = True if l in getattr(self, 'off', set()) else (self._dilate(foreign[l], r) | hard)
         rv = self.cl + via_d / 2 + 0.02
         via_bad = self._dilate(foreign[[l for l in range(NL) if l not in getattr(self, 'off', set())]].any(axis=0), rv) | self._static_mask(self.hcl + via_d / 2 + 0.02)
+        via_bad |= self._pads_mask(via_d / 2 + self.sep_via_pad)      # ni adentro ni pegada a un pad, aunque sea de su red
         return blocked, ~via_bad
+
+    def alcanzable(self, net, desde, w=0.25, anillos=(), gap=0.25):
+        """Celdas unidas a 'desde' por cobre de la red: sus pads, sus pistas, sus vías o el relleno de la red.
+
+        Se supone relleno donde entra una pista de ancho w respetando la separación: es más exigente que la regla con
+        la que KiCad rellena (0,2 mm de separación y 0,2 mm de ancho mínimo), así que donde acá hay paso, allá hay
+        cobre. 'anillos' son los rectángulos de los pads con alivio térmico: el relleno no los toca (queda a 'gap'),
+        y sólo cuenta que los una una pista. De capa se cambia en las vías y los pads pasantes de la red.
+        desde: lista de (capa, i, j). Devuelve una máscara (NL, ny, nx)."""
+        n = self.nid(net)
+        blocked, _ = self.prepare(net, w)
+        propio = self.owner == n
+        anillo = np.zeros((self.ny, self.nx), dtype=bool)
+        for (x0, y0, x1, y1) in anillos:
+            anillo[self._rect_mask(x0 - gap - self.s, y0 - gap - self.s, x1 + gap + self.s, y1 + gap + self.s)] = True
+        paso = (~blocked & ~anillo[None, :, :]) | propio
+        for l in getattr(self, "off", set()):
+            paso[l] = False
+        enlace = propio.all(axis=0)                      # cobre de la red en todas las capas: vía o pad pasante
+        # con un borde de celdas sin paso, los vecinos se calculan sumando al índice plano
+        ny, nx = self.ny + 2, self.nx + 2
+        P = np.zeros((NL, ny, nx), dtype=bool)
+        P[:, 1:-1, 1:-1] = paso
+        E = np.zeros((ny, nx), dtype=bool)
+        E[1:-1, 1:-1] = enlace
+        plano, capa = P.reshape(-1), ny * nx
+        e_plano = np.tile(E.reshape(-1), NL)
+        visto = np.zeros(NL * capa, dtype=bool)
+        vecinos = np.array([1, -1, nx, -nx, nx + 1, nx - 1, -nx + 1, -nx - 1])
+        f = np.array(sorted({l * capa + (j + 1) * nx + (i + 1) for (l, i, j) in desde
+                             if 0 <= i < self.nx and 0 <= j < self.ny}), dtype=np.int64)
+        f = f[plano[f]]
+        visto[f] = True
+        while f.size:
+            v = (f[:, None] + vecinos[None, :]).ravel()
+            e = f[e_plano[f]]                            # desde una vía, a la misma celda de las otras capas
+            if e.size:
+                v = np.concatenate([v] + [(e % capa) + l * capa for l in range(NL)])
+            v = np.unique(v[plano[v] & ~visto[v]])
+            visto[v] = True
+            f = v
+        return visto.reshape(NL, ny, nx)[:, 1:-1, 1:-1]
 
     # ---------- búsqueda ----------
     def route(self, net, sources, targets, w=0.25, via_d=0.6, layer_cost=(1.0, 1.15, 1.25), via_cost=14.0,

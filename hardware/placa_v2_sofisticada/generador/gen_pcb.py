@@ -26,6 +26,7 @@ W, H = 42.0, 48.0
 UX, UY = 21.0, 20.5                 # centro del RP2350B
 CL = 0.15                          # separación de cobre (reglas de 4 capas de JLCPCB, con margen)
 VIA = 0.45                         # vías de 0,45/0,2 mm
+SEP_VIA_PAD = 0.2                  # del cobre de una vía al de un pad: las vías van al lado de los pads, nunca adentro
 
 PLACE = {
     "U1": (UX, UY, 0),
@@ -78,9 +79,16 @@ ORDER = ["/USB_DP", "/USB_DM", "/CC1", "/CC2", "/VBUS_USB", "/VBAT", "/BAT+", "/
          "/QSPI_SS", "/QSPI_SD1", "/QSPI_SD2", "/QSPI_SD0", "/QSPI_SCLK", "/QSPI_SD3",
          "/XIN", "/XOUT", "/XOUT_R", "/SWCLK", "/SWDIO", "/RUN",
          "/FSR_PUNTA", "/FSR_TALON", "/FSR_MED", "/FSR_LAT", "/ADC_AVDD", "/VBAT_S",   # de adentro hacia afuera
-         "/WL_ON", "/WL_CS", "/WL_D", "/WL_DO", "/WL_IRQ", "/WL_CLK",
+         "/WL_ON", "/WL_CS", "/WL_IRQ", "/WL_D", "/WL_DO", "/WL_CLK",   # WL_IRQ antes que WL_D: si no, R18 queda encerrada
          "/I2C_SCL", "/I2C_SDA", "/IMU_INT", "/LADO", "/MOT_PWM", "/MOT_B", "/MOT_N", "/EN",
          "/STAT", "/LED1_A", "/PROG", "/LED_ON", "/LED2_A", "/VBUS_S", "/BOOT"]
+# Piezas cuyas vías a los planos se ponen antes de rutear las señales: el desacople del RP2350B y de la memoria, los
+# capacitores del cristal y el regulador. Si van al final, las pistas ya no les dejan lugar al lado del pad.
+PRIMERO_AL_PLANO = {"C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C21",
+                    "C3", "C4", "U5"}
+# Pads del IMU que no llevan vía propia: bajan a los planos por una pista hasta su capacitor o su resistencia (ANTES),
+# así no queda ninguna vía pegada al sensor.
+IMU_POR_ENLACE = {("U6", "1"), ("U6", "5"), ("U6", "6"), ("U6", "8"), ("U6", "12")}
 LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.In2_Cu, 2: pcbnew.B_Cu}
 CAPA = {"F.Cu": 0, "B.Cu": 2}
 
@@ -129,6 +137,49 @@ def fp_load(lib_id):
 
 def outline_pts():
     return [(0, 0), (W, 0), (W, H), (0, H)]
+
+
+def caja(ref, x0, y0, x1, y1):
+    """Rectángulo en coordenadas de la huella 'ref' (sin girar) -> rectángulo en la placa (giros de 90°)."""
+    x, y, rot = PLACE[ref]
+    c, s = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[rot % 360]
+    xs = [px * c + py * s for px, py in ((x0, y0), (x1, y1))]
+    ys = [-px * s + py * c for px, py in ((x0, y0), (x1, y1))]
+    return (x + min(xs), y + min(ys), x + max(xs), y + max(ys))
+
+
+# Zonas sin cobre: (nombre, capa, pistas, vías, relleno, rectángulo); True = prohibido. El ruteador las esquiva y en la
+# placa quedan como áreas de regla, así el relleno y el DRC de KiCad también las respetan.
+SIN_COBRE = [
+    # IMU (cuerpo de 3 x 2,5 mm): nada de cobre arriba entre sus filas de pads, y ninguna vía bajo el cuerpo.
+    # Debajo quedan los planos de masa y de 3V3.
+    ("IMU: sin cobre debajo", "F", True, True, True, caja("U6", -0.875, -0.625, 0.875, 0.625)),
+    ("IMU: sin vías debajo", "F", False, True, False, caja("U6", -1.5, -1.25, 1.5, 1.25)),
+]
+
+
+def zonas_sin_cobre(board):
+    """Áreas de regla de SIN_COBRE. Va antes de rutear: si el nombre de un método cambió en esta versión de KiCad,
+    que falle acá y no después de varios minutos de ruteo."""
+    for (nombre, capa, pistas, vias, relleno, (x0, y0, x1, y1)) in SIN_COBRE:
+        z = pcbnew.ZONE(board)
+        z.SetIsRuleArea(True)
+        z.SetLayer(pcbnew.F_Cu if capa == "F" else pcbnew.B_Cu)
+        z.SetDoNotAllowTracks(pistas)
+        z.SetDoNotAllowVias(vias)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowFootprints(False)
+        sin_relleno = getattr(z, "SetDoNotAllowZoneFills", None) or getattr(z, "SetDoNotAllowCopperPour", None)
+        if sin_relleno is None:
+            raise SystemExit("este KiCad no tiene SetDoNotAllowZoneFills ni SetDoNotAllowCopperPour (áreas de regla)")
+        sin_relleno(relleno)
+        if hasattr(z, "SetZoneName"):
+            z.SetZoneName(nombre)
+        ol = z.Outline()
+        ol.NewOutline()
+        for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            ol.Append(mm(x + OX), mm(y + OY))
+        board.Add(z)
 
 
 def pin61(board):
@@ -294,6 +345,7 @@ def keepouts_rf(board):
 def setup_router(board, zonas, pistas, vias):
     R = Router(W, H, clearance=CL, edge_clear=0.3, hole_clear=0.2)
     R.margen = 0.04
+    R.sep_via_pad = SEP_VIA_PAD
     R.set_board(outline_pts())
     for (x0, y0, x1, y1) in keepouts_rf(board):
         R.add_keepout_rect(max(0, x0), max(0, y0), min(W, x1), min(H, y1))
@@ -308,8 +360,14 @@ def setup_router(board, zonas, pistas, vias):
             if not lay:
                 continue
             bb = pad.GetBoundingBox()
-            R.add_rect(pad.GetNetname() or None, lay, L(bb.GetX()) - OX, L(bb.GetY()) - OY, L(bb.GetRight()) - OX,
-                       L(bb.GetBottom()) - OY)
+            rect = (L(bb.GetX()) - OX, L(bb.GetY()) - OY, L(bb.GetRight()) - OX, L(bb.GetBottom()) - OY)
+            R.add_rect(pad.GetNetname() or None, lay, *rect)
+            R.add_pad(*rect)              # ninguna vía encima ni pegada a un pad
+    for (_nombre, capa, sin_pistas, sin_vias, _relleno, rect) in SIN_COBRE:
+        if sin_pistas:
+            R.add_rect(None, [0 if capa == "F" else 2], *rect)      # como cobre ajeno: pistas y vías lo esquivan
+        elif sin_vias:
+            R.add_pad(*rect)                                        # como un pad: las vías se quedan afuera
     semilla = {}
     for (red, pts, z) in zonas:
         m = R.add_poly(red, [0], pts)
@@ -381,8 +439,10 @@ def route_net(R, board, netname, log, semilla=None, extra=()):
     return ok
 
 
-# Pads del IMU que quedan encerrados entre pads a 0,5 mm: se unen a un vecino de su red antes de rutear lo demás.
-ANTES = [(("U6", "6"), ("C31", "2")), (("U6", "5"), ("C31", "1")), (("U6", "12"), ("R10", "2"))]
+# Pads de alimentación del IMU: se unen a un vecino de su red antes de rutear lo demás (quedan encerrados entre pads
+# a 0,5 mm, y así bajan a los planos por las vías de sus capacitores y resistencias, no por una vía propia).
+ANTES = [(("U6", "6"), ("C31", "2")), (("U6", "5"), ("C31", "1")), (("U6", "12"), ("R10", "2")),
+         (("U6", "1"), ("C30", "2")), (("U6", "8"), ("R10", "2"))]
 
 
 def enlaces_primero(R, board, log, w=0.15):
@@ -400,26 +460,31 @@ def enlaces_primero(R, board, log, w=0.15):
         print(f"  enlace {a[0]}.{a[1]} -> {b[0]}.{b[1]}", flush=True)
 
 
-def vias_a_plano(R, board, netname, log, excluir=()):
-    """Cada pad SMD de la red baja con una vía al plano (GND en In1, 3V3 en In2); si no entra, pista al vecino."""
-    sin, con = [], []
+CON_VIA = {}      # red -> pads que ya bajaron al plano (por su vía o por una pista a un vecino que la tiene)
+
+
+def vias_a_plano(R, board, netname, log, excluir=(), solo=None):
+    """Cada pad SMD de la red baja con una vía al plano (GND en In1, 3V3 en In2); si no entra, pista al vecino.
+
+    La vía va al lado del pad, con una pista corta: nunca adentro (Router.sep_via_pad). Se llama dos veces: antes de
+    las señales, con 'solo' = las piezas que después quedarían encerradas, y al final, para los pads que falten."""
+    sin, con = [], CON_VIA.setdefault(netname, [])
+    hechos = {(r, p.GetNumber()) for r, p in con}
     masks = R.prepare(netname, 0.25, VIA)
     blocked, via_ok = masks
     via_ok = via_ok.copy()
     masks = (blocked, via_ok)
 
     def apartar(x, y, r=0.6):
-        i0, j0 = R.ij(x, y)
-        k = int(r / R.s) + 1
-        for dj in range(-k, k + 1):
-            for di in range(-k, k + 1):
-                if (di * R.s) ** 2 + (dj * R.s) ** 2 <= r * r and 0 <= j0 + dj < R.ny and 0 <= i0 + di < R.nx:
-                    via_ok[j0 + dj, i0 + di] = False
+        R.apartar(via_ok, x, y, r)
     for (n, x, y, d) in R.out_vias:
         if n == netname:
             apartar(x, y)
     for ref, pad in pads_of(board, netname):
-        if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or (ref, pad.GetNumber()) in excluir:
+        clave = (ref, pad.GetNumber())
+        if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or clave in excluir or clave in hechos:
+            continue
+        if solo is not None and ref not in solo:
             continue
         src = [(0, i, j) for (i, j) in pad_cells(R, pad, 0.25)] or [(0, i, j) for (i, j) in pad_cells(R, pad, 0.15)]
         path = R.route(netname, src, [], w=0.25, via_d=VIA, to_via=True, allow_layers=(0,), max_exp=300_000, masks=masks)
@@ -443,7 +508,7 @@ def vias_a_plano(R, board, netname, log, excluir=()):
             continue
         R.commit(netname, path, 0.15, VIA)
         con.append((ref, pad))
-    print(f"  {netname}: {len(con)} pads al plano", flush=True)
+    print(f"  {netname}: {len(con)} pads al plano" + (" (primera pasada)" if solo is not None else ""), flush=True)
 
 
 def to_board(board, nets, R):
@@ -498,11 +563,13 @@ def zones(board, nets):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
-TEXTOS = [        # (texto, x, y, ángulo, alto) arriba
-    ("LATERAL", 34.95, 25.4, 90, 0.8), ("MEDIAL", 34.95, 30.7, 90, 0.8), ("TALÓN", 34.95, 37.0, 90, 0.8),
-    ("PUNTA", 34.95, 43.3, 90, 0.8), ("BAT", 36.0, 10.8, 0, 0.8), ("+", 33.0, 18.3, 0, 0.8),
-    ("IO", 21.0, 40.0, 0, 0.8), ("CK", 23.4, 36.9, 0, 0.8), ("GND", 25.8, 40.0, 0, 0.8), ("RUN", 28.2, 36.9, 0, 0.8),
-    ("BOOT", 9.4, 4.0, 0, 0.8),
+TEXTOS = [        # (texto, x, y, ángulo, alto) arriba; 1 mm de alto, el mínimo que pide JLCPCB
+    ("LATERAL", 34.95, 25.6, 90, 1.0), ("MEDIAL", 34.95, 31.4, 90, 1.0), ("TALÓN", 34.95, 37.0, 90, 1.0),
+    ("PUNTA", 34.95, 43.3, 90, 1.0), ("BAT", 36.0, 10.9, 0, 1.0), ("+", 32.9, 18.4, 0, 1.0),
+    ("IO", 21.0, 40.1, 0, 1.0), ("CK", 23.4, 36.9, 0, 1.0), ("GND", 25.8, 40.1, 0, 1.0), ("RUN", 28.2, 36.9, 0, 1.0),
+    ("BOOT", 9.8, 4.0, 0, 1.0),
+    # los dos conectores del borde izquierdo son iguales: el interruptor enchufado en el del motor puede dañar Q2
+    ("ON/OFF", 3.4, 5.6, 0, 1.0), ("MOTOR", 3.5, 19.0, 0, 1.0), ("+", 6.3, 20.7, 0, 1.0), ("LADO", 1.2, 27.6, 90, 1.0),
 ]
 TEXTOS_ABAJO = [   # dorso, sobre la franja sin cobre de la antena (ahí no hay vías ni pistas)
     ("PLACA V2 SOFISTICADA A 2026-12", 13.8, 43.8, 0, 0.8),
@@ -559,6 +626,7 @@ def dump_json(board, R):
 def main(route=True, from_json=False):
     t0 = time.time()
     board, nets = build()
+    zonas_sin_cobre(board)
     zonas, pistas, vias, terminales = cobre_fijo(board, nets)
     R, semilla = setup_router(board, zonas, pistas, vias)
     log = []
@@ -572,10 +640,16 @@ def main(route=True, from_json=False):
     elif route:
         u1 = {(r, p.GetNumber()) for r, p in pads_of(board, "/3V3") + pads_of(board, "/1V1") if r == "U1"}
         enlaces_primero(R, board, log)
+        sin_3v3 = u1 | {("C5", "1")} | IMU_POR_ENLACE
+        sin_gnd = {("U1", "81"), ("U1", "62"), ("C5", "2"), ("C6", "2"), ("C7", "2")} | IMU_POR_ENLACE
+        # Las vías a los planos necesitan lugar al lado de su pad. Las de PRIMERO_AL_PLANO van antes que las señales
+        # (si no, las pistas las encierran); las demás, al final, para no taparles la salida a los pads de paso fino.
+        vias_a_plano(R, board, "/3V3", log, excluir=sin_3v3, solo=PRIMERO_AL_PLANO)
+        vias_a_plano(R, board, "/GND", log, excluir=sin_gnd, solo=PRIMERO_AL_PLANO)
         for n in ORDER:
             route_net(R, board, n, log, semilla.get(n) if n == "/1V1" else None, terminales.get(n, ()))
-        vias_a_plano(R, board, "/3V3", log, excluir=u1 | {("C5", "1")})
-        vias_a_plano(R, board, "/GND", log, excluir={("U1", "81"), ("U1", "62"), ("C5", "2"), ("C6", "2"), ("C7", "2")})
+        vias_a_plano(R, board, "/3V3", log, excluir=sin_3v3)
+        vias_a_plano(R, board, "/GND", log, excluir=sin_gnd)
         dump_json(board, R)
     if route or from_json:
         to_board(board, nets, R)

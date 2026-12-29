@@ -8,6 +8,11 @@ OUT = os.path.join(REPO, "hardware", M.PROYECTO)
 BASE = os.path.join(M.KICAD, "share", "kicad", "demos", "pic_programmer", "pic_programmer.kicad_pro")
 
 POTENCIA = ["VBUS_USB", "VSYS", "VBAT", "BAT+", "MOT_N", "GND", "3V3", "1V1", "VREG_LX"]
+# Regla propia del DRC: el agujero de una vía queda a 0,2 mm o más del cobre de cualquier pad de montaje superficial.
+# Es la que controla que las vías están al lado de los pads y no adentro (al soldar, el estaño se iría por el agujero).
+REGLA_VIAS = ('(rule "Vias fuera de los pads: el estano no se escurre por el agujero"\n'
+              '  (constraint physical_hole_clearance (min 0.2mm))\n'
+              '  (condition "A.Type == \'Via\' && B.Pad_Type == \'SMD\'"))\n')
 
 
 def main(exclusiones=None):
@@ -47,7 +52,8 @@ def main(exclusiones=None):
                 '(rule "Nucleo del RP2350: geometria del diseno minimo de Raspberry Pi"\n'
                 '  (constraint clearance (min 0.12mm))\n'
                 '  (condition "A.NetName == \'/VREG_LX\' || B.NetName == \'/VREG_LX\' || '
-                '(A.NetName == \'/1V1\' && B.NetName == \'/3V3\') || (A.NetName == \'/3V3\' && B.NetName == \'/1V1\')"))\n')
+                '(A.NetName == \'/1V1\' && B.NetName == \'/3V3\') || (A.NetName == \'/3V3\' && B.NetName == \'/1V1\')"))\n'
+                + REGLA_VIAS)
     with open(os.path.join(OUT, "sym-lib-table"), "w", encoding="utf-8", newline="\n") as f:
         f.write('(sym_lib_table\n  (version 7)\n  (lib (name "placa_v2")(type "KiCad")'
                 '(uri "${KIPRJMOD}/../bibliotecas/placa_v2.kicad_sym")(options "")(descr "Símbolos propios de la placa v2"))\n)\n')

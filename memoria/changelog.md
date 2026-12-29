@@ -2,6 +2,16 @@
 
 > Registro cronológico de cambios en el proyecto (arquitectura, docs, código, decisiones). Entrada más reciente arriba. Formato: fecha — qué cambió — por qué / referencia.
 
+## 2026-12-29 — Revisión de los PCB de la placa v2: las vías salen de los pads (CP-43, CP-44)
+
+- **Qué se encontró** (revisión del 2026-12-27 de los dos PCB contra `placa_v2.md`, los datasheets y las reglas de JLCPCB): las conexiones y las huellas están bien, pero el ruteador ponía las vías **dentro** de los pads de soldadura (57 de 80 en la simple, 121 de 184 en la sofisticada), y al soldar en horno el estaño se escurre por el agujero. Además: una pista (y en la sofisticada una vía) debajo del IMU; en la sofisticada faltaban arriba los rótulos del motor y del interruptor; y en la simple había relleno de masa debajo de pads del Pico que `placa_v2.md` pide sin cobre.
+- **Qué cambió en los generadores** (`hardware/placa_v2_*/generador/`): las vías van al lado del pad, a 0,2 mm o más de cualquier pad (`router.py`); zonas sin cobre debajo del IMU y de TP4, TP5 y SWD del Pico, como áreas de regla; las vías de masa (simple) y las de los planos del desacople (sofisticada) se ponen antes de rutear las señales; la simple comprueba al final que toda la masa queda unida (`unir_masa`); los rótulos de arriba pasan a 1 mm y la sofisticada suma MOTOR, ON/OFF, «+» y LADO.
+- **Regla nueva del DRC** (`<placa>.kicad_dru`, la escribe `gen_pro.py`): el agujero de una vía, a 0,2 mm o más de cualquier pad de montaje superficial. `check.py` ya no lee un informe viejo ni esconde un error de `kicad-cli`.
+- **Un error del ruteador que no se había notado:** no controlaba la distancia al borde izquierdo ni al de arriba de la placa.
+- **Cómo se probó:** sin KiCad, con una imitación de `pcbnew` que con los scripts anteriores reproduce pista por pista los dos PCB guardados. Con los corregidos, todas las redes llegan y un control propio no encuentra cortos, redes sin unir ni vías en pads.
+- **Lo que falta (CP-43):** correr los generadores con KiCad en la computadora de Tobías, repetir el DRC y commitear el `.kicad_pcb` y `fabricacion/` nuevos. **Hasta entonces no se pide con los archivos actuales.** CP-44 junta lo que hay que confirmar al cotizar.
+- **Docs:** `placa_v2.md` (§4.0, §4.4, §5.0, §7.1 nueva y §10), los `README.md` de las dos placas, `cuestiones_pendientes.md`, `CLAUDE.md`, `README.md` y `memory.md`.
+
 ## 2026-12-28 — Etapa 2, bloque 3: la lectura en el worker (ADR-055, 056, 065)
 
 - **El worker lee lo que grabó el host:** `worker/base.py` trae las sesiones, las zancadas, los eventos y el canal de estado con `service_role`; `worker/crudo.py` junta los tramos, controla su huella, aplica las escalas que trae cada archivo y los ubica en UTC con la recta de la sesión. Contrastado con el generador sintético: muestras y eventos coinciden bit a bit.

@@ -6,7 +6,7 @@
 >
 > Las dos usan los mismos conectores, cables, batería e interruptor, y corren el mismo firmware con un archivo de placa distinto.
 >
-> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0). La batería es la LiPo 102050 de 1000 mAh del banco (CP-41, resuelta el 2026-12-24). `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
+> **Estado:** **aprobada por Tobías (2026-12-10) y por Juan (2026-12-18): ADR-066**, que revisa ADR-026, 030, 035 y 041 (§11). Los PCB de las dos están dibujados (§4.0 y §5.0); **hay que regenerarlos antes de pedir** (revisión del 2026-12-27: §7.1, CP-43). La batería es la LiPo 102050 de 1000 mAh del banco (CP-41, resuelta el 2026-12-24). `esquema_alimentacion.md` sigue describiendo el prototipo de banco.
 >
 > **Fuente única.** Este documento manda sobre la página interactiva (https://claude.ai/artifact/VANDJGzoUemvEEJ6UF3P8N, con esquemáticos por bloques, planos y listas para tildar; es privada, y para que la abra otro hay que compartirla desde su menú Share). Si algo cambia, se corrige primero acá. Reemplaza el diseño de `placa_v2_propuesta.md` (2026-11-27), que queda como historia.
 
@@ -137,15 +137,16 @@ Está en `hardware/placa_v2_simple/` (KiCad 10), con las salidas para JLCPCB en 
 | Tema | Cómo quedó | Por qué |
 |---|---|---|
 | Tamaño | **55,5 × 42 mm**, 1,6 mm de espesor | El Pico ocupa 51 × 21 mm; debajo va una franja de 12 mm con las piezas y, en el borde, los conectores. Es algo más que lo estimado (≈ 51 × 36) para que todo entre en 2 capas: Tobías prefirió un poco más de placa antes que más capas. |
-| Capas | **2**: arriba, las piezas y la mayoría de las pistas; abajo, las pistas que cruzan; las dos con relleno de masa, unidas por vías | Lo más simple y barato de fabricar. |
+| Capas | **2**: arriba, las piezas y la mayoría de las pistas; abajo, las pistas que cruzan; las dos con relleno de masa, unidas por una vía al lado de cada pad de masa (nunca adentro: §7.1) | Lo más simple y barato de fabricar. |
 | Conectores | Abajo, de izquierda a derecha: J3 punta, J4 talón, J5 medial, J6 lateral, J8 interruptor, J2 batería y J1 USB-C en la esquina. En el borde izquierdo, J7 motor | El motor pasó al costado para dejarle la esquina derecha al USB-C, a la batería y al cargador. |
 | USB-C | HRO TYPE-C-31-M-12 (C165948); D+ y D− suben por el borde derecho hasta TP3 y TP2 del Pico, sin cambiar de capa | KiCad trae su huella exacta y JLCPCB lo arma de una cara. |
 | Agujeros | Tres M2: dos en la huella del Pico (sus agujeros del lado del USB, así un tornillo sujeta las dos placas) y H1 en la esquina de la antena, con tornillo de nylon | Los otros dos agujeros del Pico quedan sobre el recorte de la antena. |
 | Antena | Recorte de 14,2 × 9 mm abierto al borde, y las zonas sin cobre de la huella del Pico | Datasheet del Pico 2 W §2.2.1. |
 | Pads | TP1 (BOOT) y TP2 (RUN) en la franja de piezas, al alcance; JP1 (lado) cerca del pin 22 | Se llega a los tres con la placa armada. |
 | Pistas | 0,2 mm las señales, 0,25 mm AGND y 0,4 mm la potencia; vías de 0,6/0,3 mm | Los pads del IMU y del USB-C van cada 0,5 mm. |
-| Serigrafía | El nombre de cada conector, «+» en J7 y J2, BOOT, RUN y LADO; atrás, el título y la guía de conectores | §3.1. |
-| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-18). BOM de 23 líneas y CPL de 39 piezas | Las pistas las trazó un ruteador automático (`hardware/placa_v2_simple/generador/`). |
+| IMU | Arriba, sin cobre entre sus filas de pads; abajo, bajo su cuerpo, sólo el relleno de masa; ninguna vía debajo (áreas de regla) | §7.1. |
+| Serigrafía | El nombre de cada conector, «+» en J7 y J2, BOOT, RUN y LADO, con letras de 1 mm de alto; atrás, el título y la guía de conectores | §3.1 y §7.1. |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-18). **Ese control es del dibujo del 2026-12-18: falta repetirlo con el PCB regenerado (§7.1, CP-43).** BOM de 23 líneas y CPL de 39 piezas | Las pistas las trazó un ruteador automático (`hardware/placa_v2_simple/generador/`). |
 
 ### 4.1 Pines del Pico 2 W
 
@@ -241,7 +242,7 @@ C3 y C4 son del IMU; C5, de U3; C6–C9, de los FSR (punta, talón, medial, late
 
 ### 4.4 Notas de diseño
 
-- **Huella del Pico:** la de la figura 5 de su datasheet (§2.2), con los pads de TP1, TP2, TP3 y TP6 y los 4 pads de masa para la carcasa del micro-USB. La pasta va **163 % más grande** que la huella (figura 6). Debajo de TP4 y TP5, sin cobre.
+- **Huella del Pico:** la de la figura 5 de su datasheet (§2.2), con los pads de TP1, TP2, TP3 y TP6 y los 4 pads de masa para la carcasa del micro-USB. La pasta va **163 % más grande** que la huella (figura 6). Debajo de TP4, TP5 y los tres pads de SWD, que no se usan y quedan a la vista por abajo del módulo, sin cobre: son áreas de regla del PCB (§7.1).
 - **Antena:** la placa base lleva un **recorte de 14 × 9 mm** bajo la antena del Pico, en el borde (§2.2.1). Nada cerca de la antena en ninguna dirección; masa a los costados mejora un poco.
 - **Montaje:** tres agujeros M2. Dos están en la huella del Pico y coinciden con sus agujeros del lado del USB, así un tornillo sujeta las dos placas; el tercero, H1, va en la esquina de la antena, con tornillo de nylon. Los dos agujeros del Pico del lado de la antena quedan sobre el recorte.
 - **USB-C con datos:** D+ y D− van a TP3 y TP2, como permite el datasheet (§2.1). No se enchufan los dos USB a la vez: comparten las líneas de datos. D1 impide que el micro-USB del Pico alimente al cargador o devuelva 5 V por el USB-C.
@@ -267,7 +268,9 @@ Está en `hardware/placa_v2_sofisticada/` (KiCad 10), con las salidas para JLCPC
 | Agujeros | Tres M2: dos arriba en las esquinas y uno a la izquierda | Abajo está la franja de la antena. |
 | Pads | SWD en fila (IO, CK, GND, RUN) debajo del micro, a la derecha de la radio; BOOT arriba a la izquierda; JP1 (lado) a la izquierda | Se llega con la placa armada. |
 | Pistas | 0,15 mm las señales, 0,3–0,4 mm la potencia; vías de 0,45/0,2 mm (las del núcleo, 0,6/0,25 como en el diseño mínimo). Separación de 0,15 mm, salvo 0,12 mm dentro del bloque copiado (VREG_LX, 1V1 y 3V3), con una regla propia del DRC | Pines del QFN cada 0,4 mm; JLCPCB fabrica 4 capas con 0,09 mm. |
-| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-22). BOM de 38 líneas (el RM2, por su número de fabricante) y CPL de 84 piezas | Las pistas las trazó el ruteador automático del generador. |
+| IMU | Arriba, sin cobre entre sus filas de pads ni vías bajo su cuerpo (áreas de regla); debajo quedan los planos. Sus pads de masa y de 3,3 V van por una pista a su capacitor o a su resistencia, que es quien baja al plano | §7.1. |
+| Serigrafía | El nombre de cada conector (los cuatro FSR, MOTOR y ON/OFF), «+» en J7 y J2, IO, CK, GND, RUN, BOOT y LADO, con letras de 1 mm de alto; atrás, el título y la guía de conectores | §3.1 y §7.1. |
+| Verificación | **DRC de KiCad 10: 0 errores, 0 avisos y nada sin conectar, con la paridad contra el esquemático; ERC: 0** (2026-12-22). **Ese control es del dibujo del 2026-12-22: falta repetirlo con el PCB regenerado (§7.1, CP-43).** BOM de 38 líneas (el RM2, por su número de fabricante) y CPL de 84 piezas | Las pistas las trazó el ruteador automático del generador. |
 
 ### 5.1 Pines del RP2350B
 
@@ -439,6 +442,23 @@ Se revisaron las dos versiones contra los datasheets del Pico 2 W, el RM2, el IC
 | Firmware · lado | CP-40 no decide cómo sabe cada plantilla su lado. | JP1 en GP17. |
 | Firmware · memoria | La simple tiene 4 MB. | La prueba B1 lo verifica; la sofisticada tiene 16 MB. |
 
+### 7.1 Revisión de los PCB dibujados (2026-12-27)
+
+Se revisaron los dos PCB contra este documento, los datasheets del Pico 2 W, el RM2 y el ICM-45686, la guía *Hardware design with RP2350* y las reglas de JLCPCB. Las conexiones y las huellas están bien: cada PCB coincide con su esquemático y con este documento pin por pin (168 pines en la simple y 325 en la sofisticada). Lo que hubo que corregir está en el dibujo, y se corrigió en los generadores (`hardware/<placa>/generador/`) el 2026-12-29. **Falta regenerar los dos PCB con KiCad y repetir el DRC (CP-43): hasta entonces no se pide con los archivos de `fabricacion/`.**
+
+| Tema | Qué se encontró | Qué cambió |
+|---|---|---|
+| Armado · vías | El ruteador ponía las vías **dentro** de los pads de soldadura: 57 de 80 en la simple y 121 de 184 en la sofisticada, entre ellos pads del IMU, de la memoria y del USB-C. Al soldar en horno, el estaño del pad se escurre por el agujero y la pieza puede quedar mal soldada; JLCPCB lo advierte en su guía de vías en pads. | Las vías van al lado del pad, con una pista corta, a 0,2 mm o más del cobre de cualquier pad. El DRC lo controla con una regla propia (`<placa>.kicad_dru`). Quedan como estaban las dos vías de masa del núcleo copiado de Raspberry Pi, a 0,05 mm de C5 y C6: su agujero está a 0,22 mm del pad. |
+| Armado · IMU | Debajo del sensor pasaba una pista (simple) o una pista y una vía (sofisticada), y había vías en sus pads. Las guías de armado de TDK para sus sensores piden no poner pistas ni vías debajo del encapsulado. *Falta verificarlo contra la nota AN-000393, la de esta familia, que no se pudo abrir.* | Arriba, sin cobre entre las filas de pads del sensor y sin vías bajo su cuerpo (áreas de regla). En la simple, abajo queda sólo el relleno de masa. En la sofisticada, sus pads de masa y de 3,3 V van por una pista a su capacitor o a su resistencia. |
+| Uso · rótulos | En la sofisticada faltaban arriba los rótulos del motor, del interruptor y de LADO, y el «+» del motor (§3.1). Los dos conectores son iguales, y el interruptor enchufado en el del motor puede dañar Q2 (§7). | Agregados. Además, los rótulos de arriba de las dos placas pasan de 0,8 a 1 mm de alto, el mínimo que indica JLCPCB. Los textos de atrás siguen como estaban (0,8 a 1,2 mm). |
+| Pico · pads sin usar | Debajo de TP4, TP5 y los pads de SWD del Pico había relleno de masa, aunque §4.4 dice que no llevan cobre debajo. | Tres zonas sin cobre arriba (áreas de regla). |
+| Ruteador · borde | El ruteador no controlaba la distancia al borde izquierdo ni al de arriba de la placa. En los PCB dibujados no llegó a notarse: ninguna pista quedó a menos de 0,3 mm. | Corregido. |
+| Masa de la simple | Con las vías fuera de los pads, una vía de masa puede caer en una isla del relleno, que las pistas cortan, y no unir nada. | El generador comprueba al final que todos los pads de masa quedan unidos por pistas, vías o relleno, y une con una pista al que quede aparte. |
+
+**Cómo se probó.** En la computadora de Juan no hay KiCad. Los generadores se corrieron con una imitación de `pcbnew` hecha para esto. Con los scripts anteriores, esa imitación reproduce pista por pista los dos PCB guardados (300 pistas y 80 vías en la simple; 589 y 184 en la sofisticada), así que lo que da con los scripts corregidos es lo que tendría que dar KiCad. El resultado: todas las redes llegan (338 pistas y 82 vías; 664 y 180), ninguna vía queda dentro de un pad ni a menos de 0,2 mm, y un control propio no encuentra cortos, separaciones menores que la regla ni redes sin unir. Ese control calcula el relleno por su cuenta y no reemplaza al DRC de KiCad, que es lo que falta.
+
+**Para confirmar al pedir (CP-44):** si el armado económico de JLCPCB acepta los módulos de compra global; la rotación de cada pieza en la vista previa, porque el CPL lleva las rotaciones de KiCad sin corregir, sobre todo la de la bobina L1; y el stock del Pico 2 W.
+
 ## 8. Uso
 
 - **Prender y apagar:** el interruptor de la carcasa. La luz de encendido muestra que está prendido (en la simple, la del Pico).
@@ -479,9 +499,9 @@ El stock cambia todos los días (las tablas de §4.2 y §5.3 son del 2026-12-10)
 - **Huellas de KiCad que sirven tal cual:** JST SH SM02B-SRSS-TB y JST PH S2B-PH-SM4-TB horizontales, cristal ABM8 de 3,2 × 2,5, WSON-8 de 6 × 5, SOT-23, SOT-23-5, SOT-23-6, SOD-123, 0402 y 0603.
 - **Cada pieza lleva su código de LCSC** en un campo del símbolo, para generar la BOM de JLCPCB.
 - **Reglas de JLCPCB (armado económico):** piezas de una sola cara; nada más chico que 0402; QFN de 0,4 mm de paso, sí; placa de al menos 10 × 10 mm; 2 a 50 unidades; sin medios agujeros (*castellated*) en nuestra placa.
-- **Reglas de layout de las dos:** antenas como en §4.4 y §5.2; D+ con D+ y D− con D− en el USB-C (A6 con B6, A7 con B7); cada conector con sus piezas al lado; los filtros de los FSR cerca del pin del ADC; cobre de masa alrededor del cargador para disipar (con la batería baja, U1/U4 disipan hasta ~0,4 W); rótulos de §3.1; marca de pin 1 y de polaridad en LED, diodos y bobina.
+- **Reglas de layout de las dos:** antenas como en §4.4 y §5.2; D+ con D+ y D− con D− en el USB-C (A6 con B6, A7 con B7); cada conector con sus piezas al lado; los filtros de los FSR cerca del pin del ADC; cobre de masa alrededor del cargador para disipar (con la batería baja, U1/U4 disipan hasta ~0,4 W); rótulos de §3.1, de 1 mm de alto; marca de pin 1 y de polaridad en LED, diodos y bobina; **las vías, al lado de los pads y nunca adentro** (0,2 mm o más entre el cobre de la vía y el del pad); nada de cobre arriba debajo del IMU, ni vías bajo su cuerpo (§7.1).
 - **Salidas para el pedido**, en `hardware/<placa>/fabricacion/`: los Gerber y los agujeros en un zip, la BOM (*Comment, Designator, Footprint, LCSC Part #*) y el CPL (*Designator, Mid X, Mid Y, Layer, Rotation*).
-- **Controles antes de pedir:** ERC y DRC sin errores; vista 3D; cada huella contra su datasheet (sobre todo el Pico 2 W, el RM2, el ICM-45686 y el USB-C); y, en la vista previa de JLCPCB, la rotación y el pin 1 de cada pieza.
+- **Controles antes de pedir:** ERC y DRC sin errores (el DRC incluye la regla propia de las vías, en `<placa>.kicad_dru`); vista 3D; cada huella contra su datasheet (sobre todo el Pico 2 W, el RM2, el ICM-45686 y el USB-C); y, en la vista previa de JLCPCB, la rotación y el pin 1 de cada pieza.
 
 ## 11. Decisiones con Juan
 

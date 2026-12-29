@@ -8,8 +8,12 @@ PCB = os.path.join(M.REPO, "hardware", M.PROYECTO, M.PROYECTO + ".kicad_pcb")
 OUT = os.path.join(os.environ.get("TEMP", "."), "drc.json")
 OX, OY = 100.0, 100.0
 
-subprocess.run([CLI, "pcb", "drc", "--schematic-parity", "--severity-all", "--format", "json", "-o", OUT, PCB],
-               capture_output=True, text=True)
+if os.path.exists(OUT):
+    os.remove(OUT)          # que no se lea el informe de una corrida anterior si kicad-cli no llega a escribir uno
+r = subprocess.run([CLI, "pcb", "drc", "--schematic-parity", "--severity-all", "--format", "json", "-o", OUT, PCB],
+                   capture_output=True, text=True)
+if r.returncode != 0 or r.stderr.strip():       # p. ej. un error en las reglas propias (.kicad_dru): que se vea
+    print(r.stdout.strip(), r.stderr.strip(), sep="\n")
 d = json.load(open(OUT, encoding="utf-8"))
 viol = d.get("violations", [])
 unc = d.get("unconnected_items", [])
