@@ -39,7 +39,7 @@
 |---|---|---|
 | **0** · Arranque | X | el trámite del comité está iniciado, hay borrador de protocolo, las celdas, si se usan, se cargan con corriente limitada y las herramientas están en las dos computadoras |
 | **1** · Cimientos ✅ | F, P, W | CI en verde con los contratos v1 y el arnés C↔Python |
-| **2** · Cadena sin hardware | P, D, W | una sesión sintética llega a la base local y al Parquet, se grafica y reenviarla no duplica nada |
+| **2** · Cadena sin hardware ✅ | P, D, W | una sesión sintética llega a la base local y al Parquet, se grafica y reenviarla no duplica nada |
 | **3** · Banco | B, F | cada prueba dejó su resultado en la CP o el ADR que informa |
 | **4** · Captura de punta a punta en banco | F, P, W | una sesión de banco queda completa en la base y en Parquet, y un corte la cierra con su motivo |
 | Compuertas G1–G3 | X, D | base remota creada por migraciones, protocolo definido, comité aprobado |
@@ -96,7 +96,7 @@ flowchart LR
 
 **Listo:** CI en verde en `master`, y en CI: los dos firmwares compilan; una muestra empaquetada en C se lee igual en Python; un mensaje va y vuelve entre C y Python; la tabla de C coincide con el TOML; y una función pura de ejemplo pasa su golden vector en C y en Python.
 
-### Etapa 2 — La cadena sin hardware
+### Etapa 2 — La cadena sin hardware ✅
 
 - **D — base local.** `supabase init` con `--workdir src/db`; la migración base desde `schema.sql`, que corre por primera vez contra Postgres 17 con `pg_partman` y `pg_cron` (nunca se ejecutó contra una base); `seed.sql` con datos sintéticos y el usuario del investigador (`owner`); la suite pgTAP de ADR-047; el script del snapshot; y el job de CI (base efímera, migraciones, tests, chequeo del snapshot). Los buckets del storage (crudo, modelos, firmware) y sus políticas van en la migración base (ADR-055, ADR-059).
 - **P — esqueleto del host,** con la **fuente de datos intercambiable** detrás de una sola interfaz: BLE (`bleak`) o reproducción (el generador sintético o tramos Parquet ya grabados). Es la interfaz de transporte que aísla el punto de variación (maestro §2.3). Ingesta a tramos Parquet (ADR-055) y *upserts* en la base local —`sessions`, `devices`, `strides`, `gait_events`, `device_status`, `raw_blobs`— escribiendo con el usuario del investigador (ADR-032, ADR-047), con la recta de hora (ADR-056). UI con FastAPI: **panel en vivo** (señales, eventos y canal de estado) y el esqueleto del pipeline de la sesión: alta con `create_patient()` (sano o afectado, y lado afectado — ADR-063), modo, cierre con `end_reason` y cierre de las sesiones sucias al arrancar (ADR-049).

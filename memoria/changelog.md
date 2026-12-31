@@ -21,6 +21,12 @@
 - **Lo que falta (CP-43):** correr los generadores con KiCad en la computadora de Tobías, repetir el DRC y commitear el `.kicad_pcb` y `fabricacion/` nuevos. **Hasta entonces no se pide con los archivos actuales.** CP-44 junta lo que hay que confirmar al cotizar.
 - **Docs:** `placa_v2.md` (§4.0, §4.4, §5.0, §7.1 nueva y §10), los `README.md` de las dos placas, `cuestiones_pendientes.md`, `CLAUDE.md`, `README.md` y `memory.md`.
 
+## 2026-12-28 — Etapa 2 cerrada: la CI pasa en verde (ADR-045, 046, 047, 055)
+
+- **Los cinco trabajos de CI pasan** (`b335718`). El de la base corría por primera vez en GitHub: la arma desde cero, pasa los 380 controles de pgTAP y el snapshot, y una sesión sintética va por el host a la base y vuelve por el worker, con los notebooks.
+- **Integrado con lo de Tobías** (batería de la placa v2 y listas de materiales para PCBWay y NextPCB): quedan 14 cuestiones abiertas y 28 resueltas.
+- **Docs:** ✅ en `docs/plan_implementacion.md` (§3 y §4) y en `README.md`; `CLAUDE.md` y `memory.md`.
+
 ## 2026-12-28 — Etapa 2, bloque 3: la lectura en el worker (ADR-055, 056, 065)
 
 - **El worker lee lo que grabó el host:** `worker/base.py` trae las sesiones, las zancadas, los eventos y el canal de estado con `service_role`; `worker/crudo.py` junta los tramos, controla su huella, aplica las escalas que trae cada archivo y los ubica en UTC con la recta de la sesión. Contrastado con el generador sintético: muestras y eventos coinciden bit a bit.
